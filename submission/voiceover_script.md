@@ -1,9 +1,9 @@
-# FaultLine — Official Demo Video Voiceover Script (`voiceover_script.md`)
+# FaultLine v2 — Official Demo Video Voiceover Script (`voiceover_script.md`)
 
 > **Target Competition**: ConstructEd 2026 (LeapOn)  
 > **Language**: English (International Judging Panel)  
-> **Target Duration**: ~105–112 seconds (strictly within the 90–120s spec)  
-> **Live Site Recorded**: `FaultLine` production build (`1920×1080`, real Chromium interaction — live public URL: `https://faultline-constructed-2026-nine.vercel.app`)  
+> **Target Duration**: ~108–116 seconds (strictly within the 90–120s spec)  
+> **Live Site Recorded**: `FaultLine v2` production build (`1920×1080`, real Chromium interaction — live public URL: `https://faultline-constructed-2026-nine.vercel.app`)  
 > **Voice**: Natural English Neural Narration (`en-US-AndrewMultilingualNeural`)
 
 ---
@@ -11,36 +11,34 @@
 ## Segment-by-Segment Script & Visual Choreography
 
 ### Segment 1 — Hook & Educational Problem
-**Visual**: Live `FaultLine` landing page (`1920×1080`) featuring the headline, live animated dual-trajectory Hero Preview, Hake `(1998)` conceptual-gain comparison (`0.23 → 0.48`), and the 3 ConstructEd pillars.
+**Visual**: Live `FaultLine` landing page (`1920×1080`) featuring the headline, live animated dual-trajectory Hero Preview, Hake `(1998)` conceptual-gain gap (`0.23 → 0.48`), and the 3 ConstructEd pillars.
 **Narration**:
 > "Students pass formula exams every day without ever replacing broken intuition. Traditional lectures close barely twenty-three percent of the conceptual gap, because marking an answer wrong never changes a mental model. Meet FaultLine: an interactive studio that debugs intuition instead of just grading answers."
 
-### Segment 2 — Lab 1 Prediction & Confidence Calibration
-**Visual**: Click **Start Lab 1: Space Inertia**, select the classic *Impetus Decay* misconception (*"Curves back toward horizontal"*), set confidence to **85%**, and click **Run Dual-World Simulation**.
+### Segment 2 — Lab 1 Direct Hand-Drawn Trajectory Sketching
+**Visual**: Click **Start Lab 1: Sketch Space Inertia**. Drag directly across the dark oscilloscope canvas from the glowing yellow `CUTOFF` dot to sketch a curved Impetus Decay trajectory; watch the **Live Geometric Classifier** identify slope flattening immediately, set confidence to **85%**, and click **Run Dual-World Simulation**.
 **Narration**:
-> "In Lab One, Deep-Space Inertia, learners commit to a prediction and rate their confidence first. Seventy-four percent of physics students believe a probe curves back to horizontal after its upward thruster shuts off in vacuum. Let's lock that in at eighty-five percent confidence."
+> "In Lab One, Deep-Space Inertia, students don't just pick multiple choice—they sketch their expected trajectory right onto the vacuum oscilloscope. Our geometric classifier analyzes the curve's slope flattening, diagnoses Impetus Decay, and locks in eighty-five percent confidence."
 
-### Segment 3 — Dual-World Counterfactual Conflict
-**Visual**: **Illusion of Competence** banner appears; twin 60fps HTML5 canvases run side-by-side showing *World A: Your Mental Model* curving flat with a live red law-violation alert right beside *World B: Newtonian Reality* gliding cleanly on a straight diagonal.
+### Segment 3 — Dual-World Conflict, Momentum Meter & Earth Drag
+**Visual**: **Illusion of Competence** banner appears. Both 60fps HTML5 canvases run side-by-side: *World A (From Your Sketch)* replays the exact dashed sketch while **World A Momentum `|p|`** drops red against **Reality `100%`**. Unlock **Parameter Sandbox** and toggle **Turn On Earth Air Drag** so World B bends like World A.
 **Narration**:
-> "Instead of saying incorrect, FaultLine flags an Illusion of Competence and simulates two worlds side-by-side. World A obeys the student's flawed rule, triggering a conservation violation as vertical velocity decays with zero net force—while Newtonian reality locks into a straight diagonal."
+> "FaultLine flags an Illusion of Competence and runs two live worlds side-by-side. World A replays the student's own sketch while the momentum meter bleeds red under zero net force—beside Newtonian reality gliding on a straight diagonal. Turning on Earth air drag bends reality into that exact curve, proving we import Earth friction into empty space."
 
-### Segment 4 — Interactive Sandbox Exploration
-**Visual**: Click **Unlock Parameter Sandbox**, then click **Turn On Earth Air Drag** (75%) so World B bends like World A, revealing why everyday Earth friction fools our intuition in space.
+### Segment 4 — Lab 2 Bayesian Tree, Lab 3 Graph Pin & Pouring Water, Lab 4 Server Race
+**Visual**:
+- **Lab 2**: Trigger 90% guess, click **Isolate Positive Tests**, showing 9.5 true positives vs. 99 false alarms (`8.8%`) alongside **Gigerenzer's Natural-Frequency Tree**.
+- **Lab 3**: Click directly on the flow-rate curve to drop **`MY PIN: 2.5h`**, run simulation, and watch the **animated blue water stream pouring INTO World A's tank** even as its water level drops.
+- **Lab 4**: Trigger Linear Extrapolation and click **Run Live Server Race** (`Algo B` finishes fast while `Algo A` hits `TIMEOUT`).
 **Narration**:
-> "Unlocking the sandbox reveals why intuition misfired. Turning on Earth air drag bends reality into the exact decaying curve our brains expect, proving we import everyday friction into empty space."
+> "This counterfactual engine powers four STEM domains. In Bayes' Rare-Disease Paradox, isolating positive tests beside a natural-frequency tree shows ninety-nine false alarms swamping fewer than ten true cases. In Calculus, pinning the peak of the rate curve produces an absurd water tank draining even while blue water pours in. And in Algorithms, a live production race crashes quadratic scaling while N-log-N finishes cleanly."
 
-### Segment 5 — Lab 2 Bayesian Paradox & Lab 3 Calculus Scrubbing
-**Visual**: Open **Lab 2: Bayesian Paradox**, trigger the classic 90% base-rate neglect prediction, and click **Isolate Positive Tests in 1,000-Person Cohort** (showing 9.5 true positives vs. 99 false alarms = 8.8%). Switch to **Lab 3: Rate vs. Total**, trigger the peak-rate misconception, and show the counterfactual water tank draining while positive inflow pours in.
+### Segment 5 — Educator Studio: Custom Lab Builder & Classroom Heatmap
+**Visual**: Open **Educator** tab showing the live **Credit Card AI Fraud Detector** custom 1,000-transaction Bayesian lab and **Copy Shareable Student Link (`#custom=...`)**; switch to **Classroom Heatmap (N=36)** and toggle **Post-Test** showing mastery jumping from `17%` to `89%` (`⟨g⟩ = 0.87`) with targeted Peer Instruction prompts.
 **Narration**:
-> "Across four STEM domains, FaultLine exposes hidden traps. In the Rare-Disease Paradox, isolating positive tests in a thousand-person cohort reveals ninety-nine false alarms swamping fewer than ten true cases—turning a ninety-percent guess into eight-point-eight percent. In Calculus, scrubbing time shows a tank impossibly shrinking while positive inflow still pours in."
+> "For teachers, the Educator Studio lets anyone author custom counterfactual labs with zero-backend shareable links, and inspect classroom misconception heatmaps paired with targeted peer-instruction prompts."
 
-### Segment 6 — Feynman Teach-Back & Conceptual Transfer
-**Visual**: Return to **Lab 1**, open **Feynman & transfer**, type a plain-English causal explanation, click **Evaluate causal mechanisms** (all 3 transparent causal links light up green at **100%**), and pass the novel frictionless ice-puck transfer check.
+### Segment 6 — Feynman Teach-Back, Pre→Post Shift Matrix & Brand Close
+**Visual**: Return to Lab 1 **Feynman & transfer**, type a plain-English causal explanation (**100%** transparent 3-link rubric), pass the transfer post-check, and open **Report** showing the **green dashed Pre → Post migration arrow (`L1 → L1✓`)** flying from *Illusion of Competence* into *Calibrated Mastery* and Hake Gain `⟨g⟩ = 1.00`. Close on FaultLine Overview.
 **Narration**:
-> "To verify real comprehension, learners explain the causal mechanism in plain English against a transparent three-link Feynman rubric, then solve a novel transfer check to prove their mental model shifted."
-
-### Segment 7 — Diagnostic Report, Hake Gain & Brand Close
-**Visual**: Open **Report** to display the KPI strip, 2×2 **Metacognitive Calibration Matrix**, **Hake Normalized Gain ⟨g⟩** benchmark chart, Fault-Line Ledger, and Classroom Pilot Roadmap, then close cleanly on the FaultLine Overview.
-**Narration**:
-> "Every session updates a live Diagnostic Report—mapping confidence calibration, tracking repaired mental models, and benchmarking Hake's normalized gain against published research. Zero login, sixty frames per second in any browser. FaultLine: debug your mental model, don't just grade your answers."
+> "Finally, learners verify real comprehension through a three-link Feynman teach-back and novel transfer check. The live Diagnostic Report plots their Pre-to-Post migration out of Illusion of Competence into Calibrated Mastery, benchmarking Hake's normalized gain against published research. FaultLine: debug your mental model, don't just grade your answers."
