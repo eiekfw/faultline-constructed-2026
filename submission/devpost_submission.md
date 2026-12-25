@@ -14,7 +14,7 @@ next.js, react, typescript, tailwindcss, html5, svg, web-audio, vercel
 - GitHub Repository: https://github.com/eiekfw/faultline-constructed-2026
 
 ## Video Demo Link
-https://youtu.be/LGtbpOy4Yvw *(replace with re-uploaded v2 demo.mp4 if updating YouTube)*
+https://youtu.be/-dGaUg99OYE
 
 ## About the Project (Devpost Story Markdown)
 

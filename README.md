@@ -2,7 +2,7 @@
 
 > **Built for ConstructEd 2026 (LeapOn)**  
 > **Live Demo**: https://faultline-constructed-2026-nine.vercel.app  
-> **Demo Video (2 min)**: https://youtu.be/LGtbpOy4Yvw  
+> **Demo Video (2 min)**: https://youtu.be/-dGaUg99OYE  
 > *Debug your mental model, don't just grade your answers.*
 
 ![FaultLine Cover](submission/cover.png)
