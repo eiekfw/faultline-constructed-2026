@@ -17,20 +17,29 @@ import {
   evaluateFeynman,
   getQuadrantMeta,
 } from "@/lib/diagnostics";
+import { generatePresetSketch } from "@/lib/sketchClassifier";
+import { playStepClick, playVerifiedChord } from "@/lib/sound";
 import type {
   FeynmanEvaluation,
   LabAttempt,
   LabDefinition,
   PhaseId,
+  Point2D,
 } from "@/lib/types";
 import { MechanicsDualSim } from "./labs/MechanicsDualSim";
 import { BayesianDualSim } from "./labs/BayesianDualSim";
 import { CalculusDualSim } from "./labs/CalculusDualSim";
 import { ComplexityDualSim } from "./labs/ComplexityDualSim";
+import { TrajectorySketchPad } from "./labs/TrajectorySketchPad";
+import {
+  CalculusPinPredictor,
+  mapPinnedTimeToChoiceId,
+} from "./labs/CalculusPinPredictor";
 
 interface LabWorkspaceProps {
   lab: LabDefinition;
   existingAttempt?: LabAttempt;
+  soundEnabled?: boolean;
   onSaveAttempt: (attempt: LabAttempt) => void;
   onGoNextLab: () => void;
   onOpenReport: () => void;
@@ -47,16 +56,27 @@ const PHASES: { id: PhaseId; num: number; label: string }[] = [
 export function LabWorkspace({
   lab,
   existingAttempt,
+  soundEnabled = false,
   onSaveAttempt,
   onGoNextLab,
   onOpenReport,
   isLastLab,
 }: LabWorkspaceProps) {
   const [phase, setPhase] = useState<PhaseId>(
-    existingAttempt ? (existingAttempt.postCorrect !== null ? "verify" : "conflict") : "predict"
+    existingAttempt
+      ? existingAttempt.postCorrect !== null
+        ? "verify"
+        : "conflict"
+      : "predict"
   );
   const [selectedChoiceId, setSelectedChoiceId] = useState<string>(
     existingAttempt?.predictionValue ?? ""
+  );
+  const [drawnPath, setDrawnPath] = useState<Point2D[]>(
+    existingAttempt?.drawnPath ?? []
+  );
+  const [pinnedTime, setPinnedTime] = useState<number | null>(
+    existingAttempt?.pinnedTime ?? null
   );
   const [bayesPrediction, setBayesPrediction] = useState<number>(
     lab.id === "bayesian" && existingAttempt
@@ -65,6 +85,9 @@ export function LabWorkspace({
   );
   const [confidence, setConfidence] = useState<number>(
     existingAttempt?.confidence ?? 75
+  );
+  const [postConfidence, setPostConfidence] = useState<number>(
+    existingAttempt?.postConfidence ?? 90
   );
   const [feynmanText, setFeynmanText] = useState<string>(
     existingAttempt?.feynmanText ?? ""
@@ -87,18 +110,34 @@ export function LabWorkspace({
     return lab.choices?.find((c) => c.id === selectedChoiceId) ?? null;
   })();
 
-  const handleLockPrediction = (overrideChoiceId?: string, overrideConfidence?: number) => {
+  const handleLockPrediction = (
+    overrideChoiceId?: string,
+    overrideConfidence?: number,
+    overrideDrawnPath?: Point2D[],
+    overridePinnedTime?: number
+  ) => {
     const conf = overrideConfidence ?? confidence;
-    if (lab.inputKind === "choices") {
+    if (lab.inputKind !== "probability-slider") {
       const targetId = overrideChoiceId ?? selectedChoiceId;
       const choice = lab.choices?.find((c) => c.id === targetId);
       if (!choice) {
-        setValidationError("Select one prediction before launching the simulation.");
+        setValidationError(
+          lab.inputKind === "sketch-trajectory"
+            ? "Sketch a trajectory on the canvas (or pick a preset) before running the simulation."
+            : lab.inputKind === "graph-pin"
+            ? "Click on the flow-rate graph (or pick a quick pin) before running the simulation."
+            : "Select one prediction before launching the simulation."
+        );
         return;
       }
       setValidationError(null);
       setSelectedChoiceId(targetId);
       setConfidence(conf);
+
+      const finalDrawn = overrideDrawnPath ?? drawnPath;
+      const finalPin = overridePinnedTime ?? pinnedTime ?? undefined;
+      if (overrideDrawnPath) setDrawnPath(overrideDrawnPath);
+      if (overridePinnedTime !== undefined) setPinnedTime(overridePinnedTime);
 
       const quadrant = classifyCalibration(choice.isCorrect, conf);
       const attempt: LabAttempt = {
@@ -111,13 +150,17 @@ export function LabWorkspace({
         misconceptionId: choice.misconceptionId,
         misconceptionName: choice.misconceptionName,
         lawViolated: choice.lawViolated,
+        drawnPath: finalDrawn.length > 1 ? finalDrawn : undefined,
+        pinnedTime: finalPin,
         exploredParameters: exploredParams,
         feynmanText,
         feynmanEvaluation: feynmanEval,
         transferAnswerId,
         postCorrect: existingAttempt?.postCorrect ?? null,
+        postConfidence: existingAttempt?.postConfidence ?? null,
         completedAt: existingAttempt?.completedAt ?? null,
       };
+      playStepClick(soundEnabled);
       onSaveAttempt(attempt);
       setPhase("conflict");
     } else {
@@ -141,8 +184,10 @@ export function LabWorkspace({
         feynmanEvaluation: feynmanEval,
         transferAnswerId,
         postCorrect: existingAttempt?.postCorrect ?? null,
+        postConfidence: existingAttempt?.postConfidence ?? null,
         completedAt: existingAttempt?.completedAt ?? null,
       };
+      playStepClick(soundEnabled);
       onSaveAttempt(attempt);
       setPhase("conflict");
     }
@@ -150,11 +195,15 @@ export function LabWorkspace({
 
   const handleLoadClassicMisconception = () => {
     if (lab.id === "mechanics") {
-      handleLockPrediction("impetus-decay", 85);
+      handleLockPrediction(
+        "impetus-decay",
+        85,
+        generatePresetSketch("impetus-decay")
+      );
     } else if (lab.id === "bayesian") {
       handleLockPrediction("90", 88);
     } else if (lab.id === "calculus") {
-      handleLockPrediction("peak-rate", 82);
+      handleLockPrediction(mapPinnedTimeToChoiceId(2.5), 82, undefined, 2.5);
     } else if (lab.id === "complexity") {
       handleLockPrediction("linear-extrapolation", 80);
     }
@@ -171,6 +220,9 @@ export function LabWorkspace({
     const text = textOverride ?? feynmanText;
     const result = evaluateFeynman(lab.id, text);
     setFeynmanEval(result);
+    if (result.passed) {
+      playVerifiedChord(soundEnabled);
+    }
     if (existingAttempt) {
       onSaveAttempt({
         ...existingAttempt,
@@ -184,10 +236,14 @@ export function LabWorkspace({
     const option = lab.transferQuestion.options.find((o) => o.id === optionId);
     if (!option || !existingAttempt) return;
     setTransferAnswerId(optionId);
+    if (option.isCorrect) {
+      playVerifiedChord(soundEnabled);
+    }
     onSaveAttempt({
       ...existingAttempt,
       transferAnswerId: optionId,
       postCorrect: option.isCorrect,
+      postConfidence,
       completedAt: new Date().toISOString(),
     });
   };
@@ -237,7 +293,9 @@ export function LabWorkspace({
             const isUnlocked = step.id === "predict" || locked;
             const isDone =
               (step.id === "predict" && locked) ||
-              (step.id === "conflict" && locked && (phase === "explore" || phase === "verify")) ||
+              (step.id === "conflict" &&
+                locked &&
+                (phase === "explore" || phase === "verify")) ||
               (step.id === "explore" && exploredParams) ||
               (step.id === "verify" && existingAttempt?.postCorrect === true);
 
@@ -303,73 +361,100 @@ export function LabWorkspace({
             <p className="mt-1.5 text-xs text-[#5D6E85]">{lab.predictionContext}</p>
           </div>
 
-          {/* Choice cards OR Bayesian probability slider */}
-          {lab.inputKind === "choices" && lab.choices ? (
-            <fieldset className="mt-4 space-y-2.5">
-              <legend className="sr-only">Choose your predicted outcome</legend>
-              {lab.choices.map((choice) => {
-                const selected = selectedChoiceId === choice.id;
-                return (
-                  <label
-                    key={choice.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
-                      selected
-                        ? "border-[#0B5FFF] bg-[#EFF6FF]/60"
-                        : "border-[#D6DFE9] bg-white hover:border-[#94A3B8]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={`prediction-${lab.id}`}
-                      value={choice.id}
-                      checked={selected}
-                      onChange={() => {
-                        setSelectedChoiceId(choice.id);
-                        setValidationError(null);
-                      }}
-                      className="mt-1 h-4 w-4 accent-[#0B5FFF]"
-                    />
-                    <div>
-                      <div className="text-sm font-semibold text-[#101A28]">
-                        {choice.label}
-                      </div>
-                      <div className="mt-0.5 text-xs text-[#5D6E85]">
-                        {choice.description}
-                      </div>
-                    </div>
-                  </label>
-                );
-              })}
-            </fieldset>
-          ) : (
-            <div className="mt-5 rounded-lg border border-[#D6DFE9] bg-white p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <label
-                  htmlFor="bayes-guess-slider"
-                  className="text-sm font-semibold text-[#101A28]"
-                >
-                  Your intuitive estimate for P(Actually Sick | Positive Test)
-                </label>
-                <span className="font-mono-num text-3xl font-bold text-[#0B5FFF]">
-                  {bayesPrediction}%
-                </span>
-              </div>
-              <input
-                id="bayes-guess-slider"
-                type="range"
-                min={1}
-                max={99}
-                value={bayesPrediction}
-                onChange={(e) => setBayesPrediction(Number(e.target.value))}
-                className="mt-3 w-full"
+          {/* Domain-native prediction input: Direct Sketch Canvas, Graph Pin, Slider, or Choices */}
+          <div className="mt-4">
+            {lab.inputKind === "sketch-trajectory" && (
+              <TrajectorySketchPad
+                drawnPoints={drawnPath}
+                selectedChoiceId={selectedChoiceId}
+                onSketchChange={(pts, cid) => {
+                  setDrawnPath(pts);
+                  setSelectedChoiceId(cid);
+                  setValidationError(null);
+                }}
               />
-              <div className="mt-1.5 flex justify-between font-mono-num text-xs text-[#5D6E85]">
-                <span>1% (Very unlikely)</span>
-                <span>50% (Coin flip)</span>
-                <span>95% (Matches test accuracy)</span>
+            )}
+
+            {lab.inputKind === "graph-pin" && (
+              <CalculusPinPredictor
+                pinnedTime={pinnedTime}
+                onPinChange={(tVal, cid) => {
+                  setPinnedTime(tVal);
+                  setSelectedChoiceId(cid);
+                  setValidationError(null);
+                }}
+              />
+            )}
+
+            {lab.inputKind === "choices" && lab.choices && (
+              <fieldset className="space-y-2.5">
+                <legend className="sr-only">Choose your predicted outcome</legend>
+                {lab.choices.map((choice) => {
+                  const selected = selectedChoiceId === choice.id;
+                  return (
+                    <label
+                      key={choice.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                        selected
+                          ? "border-[#0B5FFF] bg-[#EFF6FF]/60"
+                          : "border-[#D6DFE9] bg-white hover:border-[#94A3B8]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={`prediction-${lab.id}`}
+                        value={choice.id}
+                        checked={selected}
+                        onChange={() => {
+                          setSelectedChoiceId(choice.id);
+                          setValidationError(null);
+                        }}
+                        className="mt-1 h-4 w-4 accent-[#0B5FFF]"
+                      />
+                      <div>
+                        <div className="text-sm font-semibold text-[#101A28]">
+                          {choice.label}
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#5D6E85]">
+                          {choice.description}
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+
+            {lab.inputKind === "probability-slider" && (
+              <div className="rounded-lg border border-[#D6DFE9] bg-white p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="bayes-guess-slider"
+                    className="text-sm font-semibold text-[#101A28]"
+                  >
+                    Your intuitive estimate for P(Actually Sick | Positive Test)
+                  </label>
+                  <span className="font-mono-num text-3xl font-bold text-[#0B5FFF]">
+                    {bayesPrediction}%
+                  </span>
+                </div>
+                <input
+                  id="bayes-guess-slider"
+                  type="range"
+                  min={1}
+                  max={99}
+                  value={bayesPrediction}
+                  onChange={(e) => setBayesPrediction(Number(e.target.value))}
+                  className="mt-3 w-full"
+                />
+                <div className="mt-1.5 flex justify-between font-mono-num text-xs text-[#5D6E85]">
+                  <span>1% (Very unlikely)</span>
+                  <span>50% (Coin flip)</span>
+                  <span>95% (Matches test accuracy)</span>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Confidence Calibration Slider */}
           <div className="mt-5 rounded-lg border border-[#D6DFE9] bg-[#F8FAFC] p-4">
@@ -380,7 +465,7 @@ export function LabWorkspace({
               >
                 How confident are you in this prediction?
               </label>
-              <span className="font-mono-num rounded bg-white px-2.5 py-0.5 text-sm font-semibold text-[#101A28] border border-[#D6DFE9]">
+              <span className="font-mono-num rounded border border-[#D6DFE9] bg-white px-2.5 py-0.5 text-sm font-semibold text-[#101A28]">
                 {confidence}% confident
               </span>
             </div>
@@ -424,118 +509,120 @@ export function LabWorkspace({
       )}
 
       {/* PHASE 2 & 3: DUAL-WORLD CONFLICT & SANDBOX EXPLORATION */}
-      {(phase === "conflict" || phase === "explore") && existingAttempt && activeChoiceMeta && (
-        <div className="space-y-5">
-          {/* Metacognitive Diagnostic Banner */}
-          {quadrantMeta && (
-            <div className={`rounded-xl border p-4 sm:p-5 ${quadrantMeta.bgClass}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`font-display text-base font-bold ${quadrantMeta.colorClass}`}
-                    >
-                      {quadrantMeta.title}
-                    </span>
-                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-medium text-[#101A28]">
-                      Diagnosed: {existingAttempt.misconceptionName}
-                    </span>
-                    <span className="font-mono-num rounded-full bg-white/80 px-2.5 py-0.5 text-xs text-[#43536B]">
-                      Confidence: {existingAttempt.confidence}%
-                    </span>
+      {(phase === "conflict" || phase === "explore") &&
+        existingAttempt &&
+        activeChoiceMeta && (
+          <div className="space-y-5">
+            {quadrantMeta && (
+              <div className={`rounded-xl border p-4 sm:p-5 ${quadrantMeta.bgClass}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`font-display text-base font-bold ${quadrantMeta.colorClass}`}
+                      >
+                        {quadrantMeta.title}
+                      </span>
+                      <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-medium text-[#101A28]">
+                        Diagnosed: {existingAttempt.misconceptionName}
+                      </span>
+                      <span className="font-mono-num rounded-full bg-white/80 px-2.5 py-0.5 text-xs text-[#43536B]">
+                        Confidence: {existingAttempt.confidence}%
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#101A28]">{activeChoiceMeta.faultSummary}</p>
+                    <p className="text-xs text-[#43536B]">{quadrantMeta.advice}</p>
                   </div>
-                  <p className="text-sm text-[#101A28]">{activeChoiceMeta.faultSummary}</p>
-                  <p className="text-xs text-[#43536B]">{quadrantMeta.advice}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPhase("predict")}
-                  className="shrink-0 rounded-md border border-[#D6DFE9] bg-white px-3 py-1.5 text-xs font-medium text-[#101A28] hover:bg-[#F5F7FA]"
-                >
-                  Change prediction
-                </button>
-              </div>
-              {!existingAttempt.preCorrect && (
-                <div className="mt-3 flex items-center gap-2 border-t border-black/10 pt-2.5 text-xs font-medium text-[#B42318]">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Law violated: {existingAttempt.lawViolated}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Twin Counterfactual Simulation Canvas */}
-          <div className="rounded-xl border border-[#D6DFE9] bg-white p-4 sm:p-5">
-            {lab.id === "mechanics" && (
-              <MechanicsDualSim
-                choiceId={existingAttempt.predictionValue}
-                allowExploreControls={phase === "explore"}
-                onParameterInteract={handleMarkExplored}
-              />
-            )}
-            {lab.id === "bayesian" && (
-              <BayesianDualSim
-                predictedPercent={Number(existingAttempt.predictionValue) || 85}
-                allowExploreControls={phase === "explore"}
-                onParameterInteract={handleMarkExplored}
-              />
-            )}
-            {lab.id === "calculus" && (
-              <CalculusDualSim
-                choiceId={existingAttempt.predictionValue}
-                allowExploreControls={phase === "explore"}
-                onParameterInteract={handleMarkExplored}
-              />
-            )}
-            {lab.id === "complexity" && (
-              <ComplexityDualSim
-                choiceId={existingAttempt.predictionValue}
-                allowExploreControls={phase === "explore"}
-                onParameterInteract={handleMarkExplored}
-              />
-            )}
-          </div>
-
-          {/* Principle Card (shown in Explore or below Conflict) */}
-          <div className="rounded-xl border border-[#D6DFE9] bg-white p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-3xl">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#0B5FFF]">
-                  <Lightbulb className="h-4 w-4" aria-hidden="true" />
-                  <span>{lab.realityPrincipleTitle}</span>
-                </div>
-                <div className="font-mono-num mt-2 inline-block rounded bg-[#EDF1F7] px-3 py-1.5 text-xs font-semibold text-[#101A28]">
-                  {lab.realityPrincipleFormula}
-                </div>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#43536B]">
-                  {lab.realityExplanation}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {phase === "conflict" ? (
                   <button
                     type="button"
-                    onClick={() => setPhase("explore")}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0B5FFF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004AD9] transition-colors"
+                    onClick={() => setPhase("predict")}
+                    className="shrink-0 rounded-md border border-[#D6DFE9] bg-white px-3 py-1.5 text-xs font-medium text-[#101A28] hover:bg-[#F5F7FA]"
                   >
-                    Unlock Parameter Sandbox
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    Change prediction
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setPhase("verify")}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#097C52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#076341] transition-colors"
-                  >
-                    Proceed to Feynman Teach-Back
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                </div>
+                {!existingAttempt.preCorrect && (
+                  <div className="mt-3 flex items-center gap-2 border-t border-black/10 pt-2.5 text-xs font-medium text-[#B42318]">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Law violated: {existingAttempt.lawViolated}</span>
+                  </div>
                 )}
               </div>
+            )}
+
+            <div className="rounded-xl border border-[#D6DFE9] bg-white p-4 sm:p-5">
+              {lab.id === "mechanics" && (
+                <MechanicsDualSim
+                  choiceId={existingAttempt.predictionValue}
+                  drawnPath={existingAttempt.drawnPath}
+                  soundEnabled={soundEnabled}
+                  allowExploreControls={phase === "explore"}
+                  onParameterInteract={handleMarkExplored}
+                />
+              )}
+              {lab.id === "bayesian" && (
+                <BayesianDualSim
+                  predictedPercent={Number(existingAttempt.predictionValue) || 85}
+                  allowExploreControls={phase === "explore"}
+                  onParameterInteract={handleMarkExplored}
+                />
+              )}
+              {lab.id === "calculus" && (
+                <CalculusDualSim
+                  choiceId={existingAttempt.predictionValue}
+                  pinnedTime={existingAttempt.pinnedTime}
+                  allowExploreControls={phase === "explore"}
+                  onParameterInteract={handleMarkExplored}
+                />
+              )}
+              {lab.id === "complexity" && (
+                <ComplexityDualSim
+                  choiceId={existingAttempt.predictionValue}
+                  allowExploreControls={phase === "explore"}
+                  onParameterInteract={handleMarkExplored}
+                />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-[#D6DFE9] bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-3xl">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#0B5FFF]">
+                    <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                    <span>{lab.realityPrincipleTitle}</span>
+                  </div>
+                  <div className="font-mono-num mt-2 inline-block rounded bg-[#EDF1F7] px-3 py-1.5 text-xs font-semibold text-[#101A28]">
+                    {lab.realityPrincipleFormula}
+                  </div>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#43536B]">
+                    {lab.realityExplanation}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {phase === "conflict" ? (
+                    <button
+                      type="button"
+                      onClick={() => setPhase("explore")}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0B5FFF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004AD9] transition-colors"
+                    >
+                      Unlock Parameter Sandbox
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPhase("verify")}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#097C52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#076341] transition-colors"
+                    >
+                      Proceed to Feynman Teach-Back
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* PHASE 4: FEYNMAN TEACH-BACK & TRANSFER POST-CHECK */}
       {phase === "verify" && existingAttempt && (
@@ -590,7 +677,6 @@ export function LabWorkspace({
               )}
             </div>
 
-            {/* Transparent Causal Mechanism Checklist */}
             <div className="mt-4 space-y-2 border-t border-[#E6ECF3] pt-3.5">
               <div className="text-xs font-medium text-[#43536B]">
                 Causal concept checklist (transparent rubric):
@@ -632,7 +718,7 @@ export function LabWorkspace({
             </div>
           </div>
 
-          {/* Part B: Novel Transfer Post-Check */}
+          {/* Part B: Novel Transfer Post-Check + Post-Confidence */}
           <div className="flex flex-col justify-between rounded-xl border border-[#D6DFE9] bg-white p-5">
             <div>
               <h3 className="font-display text-base font-semibold text-[#101A28]">
@@ -642,7 +728,36 @@ export function LabWorkspace({
                 {lab.transferQuestion.scenario}
               </p>
 
-              <div className="mt-4 space-y-2.5">
+              {/* Post-Confidence Calibration Slider */}
+              <div className="mt-3.5 rounded-lg border border-[#E6ECF3] bg-[#F8FAFC] px-3.5 py-2.5">
+                <label
+                  htmlFor="post-conf-slider"
+                  className="flex justify-between text-xs font-medium text-[#43536B]"
+                >
+                  <span>Post-lab confidence (plotted as shift arrow in Report)</span>
+                  <span className="font-mono-num font-semibold text-[#097C52]">
+                    {postConfidence}%
+                  </span>
+                </label>
+                <input
+                  id="post-conf-slider"
+                  type="range"
+                  min={20}
+                  max={100}
+                  step={5}
+                  value={postConfidence}
+                  onChange={(e) => {
+                    const nextC = Number(e.target.value);
+                    setPostConfidence(nextC);
+                    if (existingAttempt && existingAttempt.postCorrect !== null) {
+                      onSaveAttempt({ ...existingAttempt, postConfidence: nextC });
+                    }
+                  }}
+                  className="mt-1.5 w-full"
+                />
+              </div>
+
+              <div className="mt-3.5 space-y-2.5">
                 {lab.transferQuestion.options.map((opt) => {
                   const isChosen = transferAnswerId === opt.id;
                   let style =
@@ -676,7 +791,7 @@ export function LabWorkspace({
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E6ECF3] pt-4">
                 <div className="text-xs font-medium text-[#43536B]">
                   {!existingAttempt.preCorrect && existingAttempt.postCorrect
-                    ? "Conceptual shift verified: mental model repaired!"
+                    ? "Conceptual shift verified: Pre → Post migration logged!"
                     : existingAttempt.postCorrect
                     ? "Transfer check passed and logged to your Gain Report."
                     : "Review the simulation sandbox and try the transfer check again."}

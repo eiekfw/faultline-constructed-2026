@@ -6,8 +6,11 @@ import {
   BarChart3,
   CheckCircle2,
   FlaskConical,
+  GraduationCap,
   PlayCircle,
   Sparkles,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { LABS, getLabById } from "@/lib/curriculum";
 import {
@@ -17,22 +20,42 @@ import {
   loadStoredAttempts,
   saveStoredAttempts,
 } from "@/lib/diagnostics";
-import type { LabAttempt, LabId } from "@/lib/types";
+import { generatePresetSketch } from "@/lib/sketchClassifier";
+import type { CustomBayesianScenario, LabAttempt, LabId } from "@/lib/types";
 import { HeroPreview } from "@/components/HeroPreview";
 import { LabWorkspace } from "@/components/LabWorkspace";
 import { DiagnosticsReport } from "@/components/DiagnosticsReport";
+import { EducatorStudio } from "@/components/EducatorStudio";
 
-type ActiveView = "overview" | LabId | "report";
+type ActiveView = "overview" | LabId | "educator" | "report";
 
 export default function FaultLineApp() {
   const [activeView, setActiveView] = useState<ActiveView>("overview");
   const [attempts, setAttempts] = useState<Partial<Record<LabId, LabAttempt>>>({});
   const [hydrated, setHydrated] = useState(false);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [sharedScenario, setSharedScenario] =
+    useState<CustomBayesianScenario | null>(null);
 
   useEffect(() => {
     setAttempts(loadStoredAttempts());
     setHydrated(true);
+
+    // Support zero-backend shareable custom educator labs via URL hash (#custom=...)
+    const hash = window.location.hash;
+    if (hash.startsWith("#custom=")) {
+      try {
+        const raw = hash.slice("#custom=".length);
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(raw)))) as CustomBayesianScenario;
+        if (decoded && decoded.title && typeof decoded.prevalence === "number") {
+          setSharedScenario(decoded);
+          setActiveView("educator");
+        }
+      } catch {
+        // Ignore malformed hashes gracefully
+      }
+    }
   }, []);
 
   const handleSaveAttempt = (attempt: LabAttempt) => {
@@ -48,7 +71,6 @@ export default function FaultLineApp() {
     setAttempts({});
   };
 
-  // One-click 30-second Judge Demo Tour: pre-triggers the iconic Impetus Decay counterfactual conflict at 85% confidence
   const handleStartJudgeDemo = () => {
     const lab1 = getLabById("mechanics");
     const impetus = lab1.choices?.find((c) => c.id === "impetus-decay");
@@ -63,11 +85,13 @@ export default function FaultLineApp() {
         misconceptionId: impetus.misconceptionId,
         misconceptionName: impetus.misconceptionName,
         lawViolated: impetus.lawViolated,
+        drawnPath: generatePresetSketch("impetus-decay"),
         exploredParameters: false,
         feynmanText: "",
         feynmanEvaluation: null,
         transferAnswerId: null,
         postCorrect: null,
+        postConfidence: null,
         completedAt: null,
       };
       handleSaveAttempt(demoAttempt);
@@ -79,7 +103,9 @@ export default function FaultLineApp() {
 
   const metrics = computeHakeMetrics(attempts);
   const activeLab =
-    activeView !== "overview" && activeView !== "report"
+    activeView !== "overview" &&
+    activeView !== "report" &&
+    activeView !== "educator"
       ? getLabById(activeView)
       : null;
 
@@ -87,7 +113,7 @@ export default function FaultLineApp() {
     <div className="flex min-h-dvh flex-col">
       {/* Top Instrument Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-[#D6DFE9] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
           {/* Brand Logo */}
           <button
             type="button"
@@ -131,7 +157,7 @@ export default function FaultLineApp() {
             <button
               type="button"
               onClick={() => setActiveView("overview")}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeView === "overview"
                   ? "bg-[#101A28] text-white"
                   : "text-[#43536B] hover:bg-[#EDF1F7] hover:text-[#101A28]"
@@ -148,14 +174,14 @@ export default function FaultLineApp() {
                   key={lab.id}
                   type="button"
                   onClick={() => setActiveView(lab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? "bg-[#0B5FFF] text-white"
                       : "text-[#43536B] hover:bg-[#EDF1F7] hover:text-[#101A28]"
                   }`}
                 >
                   <span>L{lab.order}</span>
-                  <span className="hidden md:inline">{lab.shortTitle}</span>
+                  <span className="hidden lg:inline">{lab.shortTitle}</span>
                   {hydrated && att?.postCorrect === true && (
                     <CheckCircle2
                       className={`h-3.5 w-3.5 ${active ? "text-white" : "text-[#097C52]"}`}
@@ -168,8 +194,21 @@ export default function FaultLineApp() {
 
             <button
               type="button"
+              onClick={() => setActiveView("educator")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                activeView === "educator"
+                  ? "bg-[#101A28] text-white"
+                  : "text-[#43536B] hover:bg-[#EDF1F7] hover:text-[#101A28]"
+              }`}
+            >
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Educator</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveView("report")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeView === "report"
                   ? "bg-[#101A28] text-white"
                   : "text-[#43536B] hover:bg-[#EDF1F7] hover:text-[#101A28]"
@@ -191,15 +230,35 @@ export default function FaultLineApp() {
             </button>
           </nav>
 
-          {/* Judge Quick-Start Button */}
-          <button
-            type="button"
-            onClick={handleStartJudgeDemo}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0B5FFF] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#004AD9] transition-colors"
-          >
-            <PlayCircle className="h-4 w-4" aria-hidden="true" />
-            30s Judge Demo
-          </button>
+          {/* Audio Sonification Toggle + Judge Quick-Start */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((s) => !s)}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? "Mute physics audio cues" : "Enable physics audio cues"}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
+                soundEnabled
+                  ? "border-[#0B5FFF] bg-[#EFF6FF] text-[#0B5FFF]"
+                  : "border-[#D6DFE9] bg-white text-[#5D6E85] hover:bg-[#F5F7FA]"
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleStartJudgeDemo}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0B5FFF] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#004AD9] transition-colors"
+            >
+              <PlayCircle className="h-4 w-4" aria-hidden="true" />
+              30s Judge Demo
+            </button>
+          </div>
         </div>
       </header>
 
@@ -224,11 +283,11 @@ export default function FaultLineApp() {
                 </h1>
 
                 <p className="max-w-xl text-base leading-relaxed text-[#43536B]">
-                  Most students can memorize formulas and still fail basic conceptual reasoning. FaultLine takes your prediction, runs a live simulation obeying{" "}
+                  Most students can memorize formulas and still fail basic conceptual reasoning. FaultLine lets you{" "}
                   <strong className="font-semibold text-[#101A28]">
-                    your own flawed intuition side-by-side against reality
+                    sketch or pin your own intuition, watch it run side-by-side against reality
                   </strong>
-                  , and verifies real conceptual shift through parameter exploration and Feynman teach-back.
+                  , and prove lasting conceptual shift through sandbox exploration, Feynman teach-back, and Educator lab authoring.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -238,7 +297,7 @@ export default function FaultLineApp() {
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#101A28] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E2E45] transition-colors"
                   >
                     <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                    Start Lab 1: Space Inertia
+                    Start Lab 1: Sketch Space Inertia
                   </button>
                   <button
                     type="button"
@@ -252,8 +311,8 @@ export default function FaultLineApp() {
 
                 <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1 text-xs text-[#5D6E85]">
                   <span>Zero login required</span>
-                  <span>100% live 60fps in-browser engines</span>
-                  <span>Grounded in Posner (1982) &amp; Hake (1998)</span>
+                  <span>Direct trajectory sketching + 60fps engines</span>
+                  <span>Educator Custom Lab Builder included</span>
                 </div>
               </div>
 
@@ -271,7 +330,7 @@ export default function FaultLineApp() {
                     1. Understand &amp; Diagnose
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#43536B]">
-                    Instead of marking answers 0/1, FaultLine classifies canonical STEM misconceptions and pairs them with your confidence rating to catch high-confidence Illusions of Competence.
+                    Draw trajectories or drop pins directly on live curves. FaultLine classifies canonical STEM misconceptions geometrically and pairs them with confidence to catch Illusions of Competence.
                   </p>
                 </div>
                 <div className="border-l-2 border-[#0B5FFF] pl-4">
@@ -279,7 +338,7 @@ export default function FaultLineApp() {
                     2. Explain &amp; Explore
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#43536B]">
-                    Watch World A (your own mental model) visibly break conservation or probability laws right beside World B (reality), then drag live parameters like air drag or base rate to see why intuition got fooled.
+                    Watch World A (your exact mental model) break conservation or probability laws right beside World B (reality), then manipulate air drag, base rates, or CPU speedup to uncover why.
                   </p>
                 </div>
                 <div className="border-l-2 border-[#097C52] pl-4">
@@ -287,7 +346,7 @@ export default function FaultLineApp() {
                     3. Support &amp; Empower
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#43536B]">
-                    Zero-shame framing replaces grading anxiety. A transparent Feynman causal checklist and novel transfer check confirm genuine mastery and compute Hake&apos;s Normalized Gain ⟨g⟩.
+                    Verify true mastery via a transparent 3-link Feynman rubric and Pre → Post shift vectors—plus an Educator Studio for authoring shareable custom labs and tracking classroom heatmaps.
                   </p>
                 </div>
               </div>
@@ -307,13 +366,22 @@ export default function FaultLineApp() {
                     Pick any STEM domain to test your intuition against a live dual-world simulation.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveView("report")}
-                  className="text-xs font-semibold text-[#0B5FFF] hover:underline"
-                >
-                  Open Diagnostic Report &amp; Research Plan
-                </button>
+                <div className="flex flex-wrap gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("educator")}
+                    className="text-xs font-semibold text-[#101A28] hover:text-[#0B5FFF] hover:underline"
+                  >
+                    Open Educator &amp; Custom Lab Builder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("report")}
+                    className="text-xs font-semibold text-[#0B5FFF] hover:underline"
+                  >
+                    Open Diagnostic Report &amp; Research Plan
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -381,6 +449,7 @@ export default function FaultLineApp() {
             key={`${activeLab.id}-${workspaceEpoch}`}
             lab={activeLab}
             existingAttempt={attempts[activeLab.id]}
+            soundEnabled={soundEnabled}
             onSaveAttempt={handleSaveAttempt}
             onGoNextLab={() => {
               const idx = LABS.findIndex((l) => l.id === activeLab.id);
@@ -398,6 +467,10 @@ export default function FaultLineApp() {
           />
         )}
 
+        {activeView === "educator" && (
+          <EducatorStudio initialScenario={sharedScenario} />
+        )}
+
         {activeView === "report" && (
           <DiagnosticsReport
             attempts={attempts}
@@ -411,7 +484,7 @@ export default function FaultLineApp() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[#D6DFE9] bg-white">
+      <footer className="border-t border-[#D6DFE9] bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#5D6E85] sm:px-6">
           <span>
             <strong className="text-[#101A28]">FaultLine</strong> — Built for ConstructEd 2026 (LeapOn)

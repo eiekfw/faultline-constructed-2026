@@ -2,9 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Play, Pause, RotateCcw, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { playFaultAlertTone } from "@/lib/sound";
+import type { Point2D } from "@/lib/types";
 
 interface MechanicsDualSimProps {
   choiceId: string;
+  drawnPath?: Point2D[];
+  soundEnabled?: boolean;
   allowExploreControls: boolean;
   onParameterInteract?: () => void;
 }
@@ -44,7 +48,7 @@ function stepReality(
 ): SimState {
   const nextT = state.t + dt;
   const burning = nextT >= BURN_START && nextT <= BURN_END;
-  const ayThrust = burning ? -thrust : 0; // canvas y points downward
+  const ayThrust = burning ? -thrust : 0;
   const dragCoeff = earthDrag * 0.65;
 
   const ax = -dragCoeff * state.vel.x;
@@ -89,13 +93,11 @@ function stepMentalModel(
     if (burning) {
       vy -= thrust * dt;
     } else if (postBurn) {
-      // Counterfactual: upward "impetus" decays back to 0 even though F_net = 0!
       vy *= Math.exp(-1.15 * dt);
       violationText = "Phantom downward force: vy decaying while F_net = 0";
     }
   } else if (choiceId === "force-hijack") {
     if (burning) {
-      // Counterfactual: new force hijacks & erases horizontal momentum
       vx *= Math.exp(-3.6 * dt);
       vy -= thrust * dt;
       violationText = "Horizontal momentum erased without any leftward force";
@@ -134,15 +136,14 @@ function drawViewport(
   state: SimState,
   themeColor: string,
   isFault: boolean,
-  earthDrag: number
+  earthDrag: number,
+  drawnGhostPath?: Point2D[]
 ) {
   ctx.clearRect(0, 0, width, height);
-
-  // Deep oscilloscope background
   ctx.fillStyle = "#0D1520";
   ctx.fillRect(0, 0, width, height);
 
-  // Grid lines
+  // Oscilloscope grid
   ctx.strokeStyle = "rgba(148, 184, 232, 0.09)";
   ctx.lineWidth = 1;
   for (let gx = 0; gx < width; gx += 28) {
@@ -158,7 +159,7 @@ function drawViewport(
     ctx.stroke();
   }
 
-  // Burn zone highlight band (approximate x window)
+  // Burn zone highlight
   const burnX1 = 38 + 46 * BURN_START;
   const burnX2 = 38 + 46 * BURN_END;
   ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
@@ -185,10 +186,28 @@ function drawViewport(
     16
   );
 
-  // Trail
+  // Optional learner hand-drawn ghost path overlay inside World A
+  if (drawnGhostPath && drawnGhostPath.length > 1) {
+    ctx.strokeStyle = "rgba(249, 115, 22, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(drawnGhostPath[0].x, drawnGhostPath[0].y);
+    for (let i = 1; i < drawnGhostPath.length; i++) {
+      ctx.lineTo(drawnGhostPath[i].x, drawnGhostPath[i].y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const tip = drawnGhostPath[drawnGhostPath.length - 1];
+    ctx.fillStyle = "#FDBA74";
+    ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+    ctx.fillText("YOUR SKETCH", Math.min(width - 78, tip.x - 16), Math.max(30, tip.y - 8));
+  }
+
+  // Simulated trail
   if (state.trail.length > 1) {
     ctx.strokeStyle = themeColor;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(state.trail[0].x, state.trail[0].y);
     for (let i = 1; i < state.trail.length; i++) {
@@ -197,14 +216,13 @@ function drawViewport(
     ctx.stroke();
   }
 
-  // Velocity vector arrows (vx, vy, resultant)
+  // Velocity vectors
   const { x, y } = state.pos;
   const scale = 0.65;
   const vxEnd = x + state.vel.x * scale;
   const vyEnd = y + state.vel.y * scale;
 
-  // Component dashed guides
-  ctx.strokeStyle = "rgba(148, 184, 232, 0.45)";
+  ctx.strokeStyle = "rgba(148, 184, 232, 0.5)";
   ctx.lineWidth = 1.25;
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
@@ -215,7 +233,6 @@ function drawViewport(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Resultant velocity arrow
   ctx.strokeStyle = "#F8FAFC";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -223,7 +240,7 @@ function drawViewport(
   ctx.lineTo(vxEnd, vyEnd);
   ctx.stroke();
 
-  // Thruster exhaust flame during burn
+  // Thruster plume
   const burning = state.t >= BURN_START && state.t <= BURN_END;
   if (burning) {
     ctx.fillStyle = "#F59E0B";
@@ -235,7 +252,7 @@ function drawViewport(
     ctx.fill();
   }
 
-  // Probe body
+  // Probe dot
   ctx.fillStyle = themeColor;
   ctx.beginPath();
   ctx.arc(x, y, 6.5, 0, Math.PI * 2);
@@ -244,10 +261,10 @@ function drawViewport(
   ctx.lineWidth = 1.75;
   ctx.stroke();
 
-  // Telemetry bottom bar inside canvas
+  // Telemetry bottom bar
   const speed = Math.hypot(state.vel.x, state.vel.y);
   const fNet = burning ? "UPWARD THRUST" : earthDrag > 0.02 ? "DRAG FORCE" : "0.0 N";
-  ctx.fillStyle = "rgba(13, 21, 32, 0.85)";
+  ctx.fillStyle = "rgba(13, 21, 32, 0.88)";
   ctx.fillRect(0, height - 28, width, 28);
   ctx.fillStyle = "#CBD5E1";
   ctx.font = '500 11px "IBM Plex Mono", monospace';
@@ -257,9 +274,8 @@ function drawViewport(
     height - 10
   );
 
-  // Violation flash indicator border if fault
   if (isFault && state.violationText) {
-    ctx.strokeStyle = "rgba(217, 45, 32, 0.7)";
+    ctx.strokeStyle = "rgba(217, 45, 32, 0.72)";
     ctx.lineWidth = 3;
     ctx.strokeRect(1.5, 1.5, width - 3, height - 3);
   }
@@ -267,22 +283,34 @@ function drawViewport(
 
 export function MechanicsDualSim({
   choiceId,
+  drawnPath,
+  soundEnabled = false,
   allowExploreControls,
   onParameterInteract,
 }: MechanicsDualSimProps) {
   const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const playedAlertRef = useRef(false);
 
-  const [vx0, setVx0] = useState(46); // px/s (10 m/s equivalent)
-  const [thrust, setThrust] = useState(20); // px/s^2
-  const [earthDrag, setEarthDrag] = useState(0); // 0 = deep space vacuum
+  const [vx0, setVx0] = useState(46);
+  const [thrust, setThrust] = useState(20);
+  const [earthDrag, setEarthDrag] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [telemetry, setTelemetry] = useState<{
     t: number;
     violation: string | null;
     leftVy: number;
     rightVy: number;
-  }>({ t: 0, violation: null, leftVy: 0, rightVy: 0 });
+    leftMomentumPct: number;
+    rightMomentumPct: number;
+  }>({
+    t: 0,
+    violation: null,
+    leftVy: 0,
+    rightVy: 0,
+    leftMomentumPct: 100,
+    rightMomentumPct: 100,
+  });
 
   const leftRef = useRef<SimState>(createInitialState(46));
   const rightRef = useRef<SimState>(createInitialState(46));
@@ -293,6 +321,7 @@ export function MechanicsDualSim({
   const resetSim = () => {
     leftRef.current = createInitialState(vx0);
     rightRef.current = createInitialState(vx0);
+    playedAlertRef.current = false;
     setIsPlaying(true);
     setRunSeed((s) => s + 1);
   };
@@ -300,6 +329,7 @@ export function MechanicsDualSim({
   useEffect(() => {
     leftRef.current = createInitialState(vx0);
     rightRef.current = createInitialState(vx0);
+    playedAlertRef.current = false;
     setIsPlaying(true);
   }, [choiceId, vx0, thrust, earthDrag]);
 
@@ -314,6 +344,11 @@ export function MechanicsDualSim({
       if (isPlaying && rightRef.current.t < TOTAL_TIME) {
         leftRef.current = stepMentalModel(leftRef.current, dt, choiceId, thrust);
         rightRef.current = stepReality(rightRef.current, dt, thrust, earthDrag);
+
+        if (leftRef.current.violationText && !playedAlertRef.current) {
+          playedAlertRef.current = true;
+          playFaultAlertTone(soundEnabled);
+        }
       }
 
       const lCanvas = leftCanvasRef.current;
@@ -328,7 +363,8 @@ export function MechanicsDualSim({
             leftRef.current,
             isCorrectChoice ? "#10B981" : "#F04438",
             !isCorrectChoice,
-            0
+            0,
+            drawnPath
           );
         }
       }
@@ -347,11 +383,19 @@ export function MechanicsDualSim({
         }
       }
 
+      // Compute momentum conservation percentage after cutoff (baseline = |v| at t=3.2s)
+      const peakSpeed = Math.hypot(vx0, thrust * 2.0);
+      const curLeftSpeed = Math.hypot(leftRef.current.vel.x, leftRef.current.vel.y);
+      const curRightSpeed = Math.hypot(rightRef.current.vel.x, rightRef.current.vel.y);
+      const post = rightRef.current.t > BURN_END;
+
       setTelemetry({
         t: rightRef.current.t,
         violation: leftRef.current.violationText,
         leftVy: -leftRef.current.vel.y / 4.6,
         rightVy: -rightRef.current.vel.y / 4.6,
+        leftMomentumPct: post ? Math.min(100, Math.round((curLeftSpeed / peakSpeed) * 100)) : 100,
+        rightMomentumPct: post ? Math.min(100, Math.round((curRightSpeed / peakSpeed) * 100)) : 100,
       });
 
       if (isPlaying && rightRef.current.t < TOTAL_TIME) {
@@ -361,7 +405,7 @@ export function MechanicsDualSim({
 
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [isPlaying, choiceId, thrust, earthDrag, isCorrectChoice, runSeed]);
+  }, [isPlaying, choiceId, thrust, earthDrag, isCorrectChoice, runSeed, drawnPath, soundEnabled, vx0]);
 
   return (
     <div className="space-y-4">
@@ -400,22 +444,43 @@ export function MechanicsDualSim({
           </button>
         </div>
 
-        <div className="font-mono-num text-xs text-[#43536B]">
-          Clock: <span className="font-semibold text-[#101A28]">{telemetry.t.toFixed(1)}s</span> / {TOTAL_TIME.toFixed(1)}s
+        {/* Live Conservation of Momentum Meter */}
+        <div className="flex flex-wrap items-center gap-4 font-mono-num text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-[#43536B]">World A Momentum |p|:</span>
+            <div className="h-2 w-20 overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className={`h-full transition-all duration-150 ${
+                  telemetry.leftMomentumPct < 92 ? "bg-[#D92D20]" : "bg-[#097C52]"
+                }`}
+                style={{ width: `${telemetry.leftMomentumPct}%` }}
+              />
+            </div>
+            <span className="font-semibold text-[#101A28]">{telemetry.leftMomentumPct}%</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[#43536B]">Reality |p|:</span>
+            <div className="h-2 w-20 overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className="h-full bg-[#0B5FFF] transition-all duration-150"
+                style={{ width: `${telemetry.rightMomentumPct}%` }}
+              />
+            </div>
+            <span className="font-semibold text-[#0B5FFF]">{telemetry.rightMomentumPct}%</span>
+          </div>
         </div>
       </div>
 
       {/* Twin Oscilloscope Simulation Viewports */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Left: Mental Model */}
         <div className="overflow-hidden rounded-lg border border-[#23344A] bg-[#0D1520]">
           <div className="flex items-center justify-between border-b border-[#23344A] bg-[#131F2E] px-3.5 py-2.5">
             <div>
               <h4 className="font-display text-sm font-semibold text-white">
-                World A: Your Mental Model
+                World A: Your Mental Model {drawnPath && drawnPath.length > 1 ? "(From Your Sketch)" : ""}
               </h4>
               <p className="text-xs text-[#94A3B8]">
-                Simulated using your predicted rule
+                Simulated using your drawn rule
               </p>
             </div>
             <span
@@ -462,7 +527,6 @@ export function MechanicsDualSim({
           </div>
         </div>
 
-        {/* Right: Reality Engine */}
         <div className="overflow-hidden rounded-lg border border-[#23344A] bg-[#0D1520]">
           <div className="flex items-center justify-between border-b border-[#23344A] bg-[#131F2E] px-3.5 py-2.5">
             <div>

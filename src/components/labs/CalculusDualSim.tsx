@@ -5,22 +5,18 @@ import { Play, Pause, RotateCcw, AlertTriangle, CheckCircle2 } from "lucide-reac
 
 interface CalculusDualSimProps {
   choiceId: string;
+  pinnedTime?: number;
   allowExploreControls: boolean;
   onParameterInteract?: () => void;
 }
 
-// Smooth rate curve r(t) over t in [0, 10]
-// Peak near t = 2.5 (+20 kL/h), zero crossing cleanly at t = 6.0, negative draining for t in (6, 10]
 function rateFn(t: number, scale: number): number {
   if (t <= 6) {
-    // Positive arch peaking near t = 2.5, crossing 0 at t = 6
     return scale * 20 * Math.sin((Math.PI * t) / 6) * (1 + 0.18 * Math.cos((Math.PI * t) / 6));
   }
-  // Negative drain from t = 6 to 10
   return -scale * 16 * Math.sin((Math.PI * (t - 6)) / 4);
 }
 
-// Exact numerical integration from 0 to t
 function trueVolumeAt(t: number, scale: number): number {
   const steps = 120;
   const dt = t / steps;
@@ -32,22 +28,18 @@ function trueVolumeAt(t: number, scale: number): number {
   return 40 + sum;
 }
 
-// Counterfactual mental-model tank height
 function mentalModelVolumeAt(t: number, choiceId: string, scale: number): number {
   if (choiceId === "zero-crossing") {
     return trueVolumeAt(t, scale);
   }
   if (choiceId === "peak-rate") {
-    // Student conflates volume directly with rate height (peaks at t=2.5, drops after 2.5!)
     return 40 + rateFn(t, scale) * 3.8;
   }
   if (choiceId === "steepest-drop") {
-    // Peaks falsely at t=4.2 then drops
     const v42 = trueVolumeAt(4.2, scale);
     if (t <= 4.2) return trueVolumeAt(t, scale);
     return Math.max(20, v42 - (t - 4.2) * 14 * scale);
   }
-  // end-time: integrates |r(t)| ignoring sign
   const steps = 120;
   const dt = t / steps;
   let sum = 0;
@@ -60,10 +52,11 @@ function mentalModelVolumeAt(t: number, choiceId: string, scale: number): number
 
 export function CalculusDualSim({
   choiceId,
+  pinnedTime,
   allowExploreControls,
   onParameterInteract,
 }: CalculusDualSimProps) {
-  const [t, setT] = useState(3.8);
+  const [t, setT] = useState(3.6);
   const [scale, setScale] = useState(1.0);
   const [isPlaying, setIsPlaying] = useState(true);
 
@@ -87,7 +80,6 @@ export function CalculusDualSim({
   const realVol = trueVolumeAt(t, scale);
   const mentalVol = mentalModelVolumeAt(t, choiceId, scale);
 
-  // Detect live physical contradiction
   const prevMentalVol = mentalModelVolumeAt(Math.max(0, t - 0.15), choiceId, scale);
   const mentalSlope = (mentalVol - prevMentalVol) / 0.15;
 
@@ -100,7 +92,6 @@ export function CalculusDualSim({
     }
   }
 
-  // Precompute SVG curve paths
   const chartData = useMemo(() => {
     const W = 440;
     const H = 190;
@@ -110,7 +101,7 @@ export function CalculusDualSim({
     const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const zeroY = padT + plotH * 0.58; // +26 at top, -18 at bottom
+    const zeroY = padT + plotH * 0.58;
     const yScale = (plotH * 0.58) / 28;
 
     const toX = (time: number) => padL + (time / 10) * plotW;
@@ -123,7 +114,6 @@ export function CalculusDualSim({
       pts.push(`${toX(u).toFixed(1)},${toY(rateFn(u, scale)).toFixed(1)}`);
     }
 
-    // Positive shaded polygon up to min(t, 6)
     const posEnd = Math.min(t, 6);
     const posPts: string[] = [`${toX(0).toFixed(1)},${zeroY.toFixed(1)}`];
     for (let i = 0; i <= 40; i++) {
@@ -132,7 +122,6 @@ export function CalculusDualSim({
     }
     posPts.push(`${toX(posEnd).toFixed(1)},${zeroY.toFixed(1)}`);
 
-    // Negative shaded polygon from 6 to t (if t > 6)
     const negPts: string[] = [];
     if (t > 6) {
       negPts.push(`${toX(6).toFixed(1)},${zeroY.toFixed(1)}`);
@@ -160,6 +149,7 @@ export function CalculusDualSim({
   const maxTankCap = 175;
   const realFillPct = Math.min(100, Math.max(5, (realVol / maxTankCap) * 100));
   const mentalFillPct = Math.min(100, Math.max(5, (mentalVol / maxTankCap) * 100));
+  const streamWidth = Math.min(14, Math.max(2, Math.abs(currentRate) * 0.65));
 
   return (
     <div className="space-y-4">
@@ -227,12 +217,13 @@ export function CalculusDualSim({
 
       {/* Twin Viewports */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Left: Mental Model Tank */}
+        {/* Left: Mental Model Tank with LIVE Inlet/Outlet Water Stream */}
         <div className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#23344A] bg-[#0D1520] text-white">
           <div className="flex items-center justify-between border-b border-[#23344A] bg-[#131F2E] px-3.5 py-2.5">
             <div>
               <h4 className="font-display text-sm font-semibold">
-                World A: Your Mental Model Tank
+                World A: Your Mental Model Tank{" "}
+                {pinnedTime !== undefined ? `(Pin: ${pinnedTime.toFixed(1)}h)` : ""}
               </h4>
               <p className="text-xs text-[#94A3B8]">
                 Water level driven by your predicted peak rule
@@ -249,18 +240,37 @@ export function CalculusDualSim({
             </span>
           </div>
 
-          <div className="grid grid-cols-[120px_1fr] items-center gap-4 p-4">
-            {/* Tank visualization */}
+          <div className="grid grid-cols-[126px_1fr] items-center gap-4 p-4">
+            {/* Tank + live animated inlet stream */}
             <div className="flex flex-col items-center">
-              <div className="mb-1.5 font-mono-num text-xs text-[#94A3B8]">
-                Pipe: {currentRate >= 0 ? "IN +" : "OUT "}
-                {currentRate.toFixed(1)}
+              <div
+                className={`mb-1 font-mono-num text-[11px] font-semibold ${
+                  currentRate > 0.3 ? "text-[#38BDF8]" : currentRate < -0.3 ? "text-[#F97066]" : "text-[#94A3B8]"
+                }`}
+              >
+                {currentRate > 0.3
+                  ? `▼ IN +${currentRate.toFixed(1)}`
+                  : currentRate < -0.3
+                  ? `▼ DRAIN ${currentRate.toFixed(1)}`
+                  : "VALVE 0.0"}
               </div>
+              {/* Pipe spout */}
+              <div className="h-2.5 w-8 rounded-t bg-[#475569]" />
               <div className="relative h-40 w-24 overflow-hidden rounded-b-lg border-2 border-[#475569] bg-[#111C2B]">
+                {/* Active pouring water stream when inflow > 0 */}
+                {currentRate > 0.4 && (
+                  <div
+                    className="absolute top-0 left-1/2 -translate-x-1/2 bg-gradient-to-b from-[#38BDF8] to-[#0B5FFF]/80 opacity-90 animate-pulse"
+                    style={{
+                      width: `${streamWidth}px`,
+                      height: `${100 - mentalFillPct + 8}%`,
+                    }}
+                  />
+                )}
                 {/* Animated water fill */}
                 <div
                   className={`absolute right-0 bottom-0 left-0 transition-all duration-150 ${
-                    contradiction ? "bg-[#F04438]/75" : "bg-[#F59E0B]/70"
+                    contradiction ? "bg-[#F04438]/78" : "bg-[#F59E0B]/70"
                   }`}
                   style={{ height: `${mentalFillPct}%` }}
                 />
@@ -272,23 +282,27 @@ export function CalculusDualSim({
 
             <div className="space-y-3 text-xs text-[#CBD5E1]">
               <div className="rounded bg-[#131F2E] p-3">
-                <div className="text-[#94A3B8]">Current Flow Pipe Status</div>
+                <div className="text-[#94A3B8]">Physical Pipe Status</div>
                 <div
                   className={`font-mono-num mt-1 text-base font-semibold ${
                     currentRate >= 0 ? "text-[#34D399]" : "text-[#F97066]"
                   }`}
                 >
-                  {currentRate >= 0 ? "FILLING" : "DRAINING"} ({currentRate >= 0 ? "+" : ""}
+                  {currentRate >= 0 ? "POURING IN" : "DRAINING OUT"} ({currentRate >= 0 ? "+" : ""}
                   {currentRate.toFixed(1)} kL/h)
                 </div>
               </div>
               <div className="rounded bg-[#131F2E] p-3">
-                <div className="text-[#94A3B8]">Your Predicted Tank Trend</div>
-                <div className="font-mono-num mt-1 text-sm font-semibold text-white">
+                <div className="text-[#94A3B8]">Your Predicted Tank Level</div>
+                <div
+                  className={`font-mono-num mt-1 text-sm font-semibold ${
+                    contradiction ? "text-[#FDA29B]" : "text-white"
+                  }`}
+                >
                   {mentalSlope > 0.3
                     ? "Rising ↑"
                     : mentalSlope < -0.3
-                    ? "Falling ↓"
+                    ? "Falling ↓ (even while pouring in!)"
                     : "Flat / Peak"}
                 </div>
               </div>
@@ -345,7 +359,6 @@ export function CalculusDualSim({
               role="img"
               aria-label="Rate of flow graph r(t) over 10 hours with shaded positive and negative integral areas"
             >
-              {/* Zero line */}
               <line
                 x1={chartData.padL}
                 y1={chartData.zeroY}
@@ -354,44 +367,57 @@ export function CalculusDualSim({
                 stroke="#64748B"
                 strokeWidth={1.2}
               />
-              {/* Positive & negative areas */}
               <polygon points={chartData.posArea} fill="rgba(56, 189, 248, 0.28)" />
               {chartData.negArea && (
                 <polygon points={chartData.negArea} fill="rgba(240, 68, 56, 0.3)" />
               )}
-              {/* Curve */}
               <path
                 d={chartData.curvePath}
                 fill="none"
                 stroke="#38BDF8"
                 strokeWidth={2.5}
               />
-              {/* Peak marker (t=2.5) and Zero crossing marker (t=6) */}
-              <circle
-                cx={chartData.toX(2.5)}
-                cy={chartData.toY(rateFn(2.5, scale))}
-                r={3.5}
-                fill="#F59E0B"
-              />
-              <text
-                x={chartData.toX(2.5)}
-                y={chartData.toY(rateFn(2.5, scale)) - 7}
-                textAnchor="middle"
-                fill="#FCD34D"
-                fontSize="9"
-              >
-                Peak Rate (2.5h)
-              </text>
+
+              {/* Learner's pinned time marker */}
+              {pinnedTime !== undefined && (
+                <g>
+                  <line
+                    x1={chartData.toX(pinnedTime)}
+                    y1={14}
+                    x2={chartData.toX(pinnedTime)}
+                    y2={chartData.H - 22}
+                    stroke="#F59E0B"
+                    strokeWidth={1.4}
+                    strokeDasharray="2 2"
+                  />
+                  <circle
+                    cx={chartData.toX(pinnedTime)}
+                    cy={chartData.toY(rateFn(pinnedTime, scale))}
+                    r={4}
+                    fill="#F59E0B"
+                  />
+                  <text
+                    x={chartData.toX(pinnedTime)}
+                    y={12}
+                    textAnchor="middle"
+                    fill="#FCD34D"
+                    fontSize="8.5"
+                  >
+                    Your Pin ({pinnedTime.toFixed(1)}h)
+                  </text>
+                </g>
+              )}
+
               <circle cx={chartData.toX(6)} cy={chartData.zeroY} r={4} fill="#34D399" />
               <text
-                x={chartData.toX(6) + 2}
+                x={chartData.toX(6) + 4}
                 y={chartData.zeroY - 8}
                 fill="#6EE7B7"
                 fontSize="9"
               >
                 Max Vol (6.0h)
               </text>
-              {/* Current scrub line */}
+
               <line
                 x1={chartData.toX(t)}
                 y1={12}
@@ -407,7 +433,6 @@ export function CalculusDualSim({
                 r={4.5}
                 fill="#FFFFFF"
               />
-              {/* Axis labels */}
               <text x={8} y={chartData.zeroY + 3} fill="#94A3B8" fontSize="9">
                 0
               </text>
@@ -422,14 +447,22 @@ export function CalculusDualSim({
               </text>
             </svg>
 
-            {/* True reservoir cylinder */}
             <div className="flex flex-col items-center">
               <div className="mb-1 font-mono-num text-[11px] text-[#7DD3FC]">
                 True Tank
               </div>
               <div className="relative h-36 w-20 overflow-hidden rounded-b-lg border-2 border-[#38BDF8]/60 bg-[#111C2B]">
+                {currentRate > 0.4 && (
+                  <div
+                    className="absolute top-0 left-1/2 -translate-x-1/2 bg-[#38BDF8]/80 animate-pulse"
+                    style={{
+                      width: `${Math.max(2, streamWidth * 0.7)}px`,
+                      height: `${100 - realFillPct + 8}%`,
+                    }}
+                  />
+                )}
                 <div
-                  className="absolute right-0 bottom-0 left-0 bg-[#0B5FFF]/80 transition-all duration-150"
+                  className="absolute right-0 bottom-0 left-0 bg-[#0B5FFF]/82 transition-all duration-150"
                   style={{ height: `${realFillPct}%` }}
                 />
                 <div className="relative z-10 flex h-full items-center justify-center font-mono-num text-xs font-bold text-white">

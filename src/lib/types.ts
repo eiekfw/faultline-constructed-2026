@@ -8,6 +8,11 @@ export type CalibrationQuadrant =
   | "fragile"
   | "uncertain";
 
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
 export interface PredictionChoice {
   id: string;
   label: string;
@@ -25,7 +30,6 @@ export interface CausalConceptLink {
   id: string;
   label: string;
   promptHint: string;
-  /** Any group of keywords/phrases where matching >= 1 phrase satisfies this concept link */
   patterns: string[];
 }
 
@@ -50,7 +54,7 @@ export interface LabDefinition {
   problemSummary: string;
   predictionQuestion: string;
   predictionContext: string;
-  inputKind: "choices" | "probability-slider";
+  inputKind: "choices" | "probability-slider" | "sketch-trajectory" | "graph-pin";
   choices?: PredictionChoice[];
   realityPrincipleTitle: string;
   realityPrincipleFormula: string;
@@ -71,7 +75,6 @@ export interface FeynmanEvaluation {
 
 export interface LabAttempt {
   labId: LabId;
-  /** Chosen option id (or numeric percentage string for Bayesian) */
   predictionValue: string;
   predictionLabel: string;
   preCorrect: boolean;
@@ -80,11 +83,16 @@ export interface LabAttempt {
   misconceptionId: string;
   misconceptionName: string;
   lawViolated: string;
+  /** Optional learner-drawn post-cutoff trajectory points (normalized to canvas 460x260) */
+  drawnPath?: Point2D[];
+  /** Optional learner-pinned time t on the calculus rate graph */
+  pinnedTime?: number;
   exploredParameters: boolean;
   feynmanText: string;
   feynmanEvaluation: FeynmanEvaluation | null;
   transferAnswerId: string | null;
   postCorrect: boolean | null;
+  postConfidence?: number | null;
   completedAt: string | null;
 }
 
@@ -93,8 +101,20 @@ export interface HakeMetrics {
   completedCount: number;
   preScorePercent: number;
   postScorePercent: number;
-  /** Hake normalized gain g = (post - pre) / (100 - pre), null if not computable */
   normalizedGain: number | null;
   illusionCount: number;
   resolvedFaultCount: number;
+}
+
+export interface CustomBayesianScenario {
+  id: string;
+  title: string;
+  domain: string;
+  entityPlural: string; // e.g., "transactions", "scans", "passengers"
+  conditionLabel: string; // e.g., "actually fraudulent", "truly malignant"
+  alertLabel: string; // e.g., "flagged as fraud", "flagged positive"
+  prevalence: number; // % (0.2 - 30)
+  sensitivity: number; // % (50 - 99.9)
+  falsePosRate: number; // % (0.2 - 25)
+  scenarioPrompt: string;
 }

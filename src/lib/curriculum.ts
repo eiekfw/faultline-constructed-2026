@@ -12,10 +12,10 @@ export const LABS: LabDefinition[] = [
     problemSummary:
       "Students pass F = ma formula exams while still believing an invisible 'impetus' fades out whenever an engine turns off.",
     predictionQuestion:
-      "A cargo probe drifts steadily to the right in deep space (no gravity, no air). Its side thruster fires straight UPWARD for 2 seconds, then shuts off completely. Which path does the probe follow AFTER the thruster shuts off?",
+      "A cargo probe drifts steadily to the right in deep space (no gravity, no air). Its side thruster fires straight UPWARD for 2 seconds, then shuts off completely. Sketch the path the probe follows AFTER the thruster shuts off!",
     predictionContext:
-      "Assume vacuum conditions far from any planet. Initial velocity is purely horizontal (+x). The upward thrust adds vertical momentum during the 2-second burn.",
-    inputKind: "choices",
+      "Drag directly from the glowing CUTOFF point on the oscilloscope canvas below—or pick a quick trajectory preset. Our geometric classifier will simulate YOUR exact drawn law.",
+    inputKind: "sketch-trajectory",
     choices: [
       {
         id: "impetus-decay",
@@ -281,10 +281,10 @@ export const LABS: LabDefinition[] = [
     problemSummary:
       "Learners confuse 'how fast something is flowing IN' with 'how full the tank is', assuming total volume drops the moment inflow slows down.",
     predictionQuestion:
-      "A smart reservoir starts with 40 kL of water. The graph shows its NET FLOW RATE r(t) over 10 hours: inflow peaks at t = 2.5 h (+20 kL/h), slows down but stays positive until t = 6.0 h (0 kL/h), and then drains negatively from t = 6 to 10 h. At what time t is the reservoir FULLEST?",
+      "A smart reservoir starts with 40 kL of water. The graph shows its NET FLOW RATE r(t) over 10 hours: inflow peaks at t = 2.5 h (+20 kL/h), slows down while staying positive until t = 6.0 h (0 kL/h), then drains negatively from 6 to 10 h. Click directly on the graph to pin the exact time t when the reservoir is FULLEST!",
     predictionContext:
-      "Look carefully at what the vertical axis measures: it is flow RATE (kL per hour), not water volume (kL).",
-    inputKind: "choices",
+      "Look closely at the vertical axis: it measures flow RATE (kL per hour), not water volume (kL). Click or drag anywhere along the curve to drop your prediction pin.",
+    inputKind: "graph-pin",
     choices: [
       {
         id: "peak-rate",

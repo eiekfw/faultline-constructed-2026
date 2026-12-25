@@ -1,23 +1,38 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Filter, AlertTriangle, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Filter, AlertTriangle, CheckCircle2, GitBranch } from "lucide-react";
+import type { CustomBayesianScenario } from "@/lib/types";
 
 interface BayesianDualSimProps {
   predictedPercent: number;
   allowExploreControls: boolean;
+  customScenario?: CustomBayesianScenario;
   onParameterInteract?: () => void;
 }
 
 export function BayesianDualSim({
   predictedPercent,
   allowExploreControls,
+  customScenario,
   onParameterInteract,
 }: BayesianDualSimProps) {
-  const [prevalence, setPrevalence] = useState(1.0); // %
-  const [sensitivity, setSensitivity] = useState(95); // %
-  const [falsePosRate, setFalsePosRate] = useState(10); // %
+  const [prevalence, setPrevalence] = useState(customScenario?.prevalence ?? 1.0);
+  const [sensitivity, setSensitivity] = useState(customScenario?.sensitivity ?? 95);
+  const [falsePosRate, setFalsePosRate] = useState(customScenario?.falsePosRate ?? 10);
   const [filterPositiveOnly, setFilterPositiveOnly] = useState(false);
+
+  useEffect(() => {
+    if (customScenario) {
+      setPrevalence(customScenario.prevalence);
+      setSensitivity(customScenario.sensitivity);
+      setFalsePosRate(customScenario.falsePosRate);
+    }
+  }, [customScenario]);
+
+  const entityPlural = customScenario?.entityPlural ?? "people";
+  const conditionLabel = customScenario?.conditionLabel ?? "truly sick";
+  const alertLabel = customScenario?.alertLabel ?? "positive alerts";
 
   const stats = useMemo(() => {
     const total = 1000;
@@ -29,18 +44,19 @@ export function BayesianDualSim({
     const trueNeg = Math.max(0, healthy - falsePos);
 
     const exactSick = (prevalence / 100) * total;
+    const exactHealthy = total - exactSick;
     const exactTP = exactSick * (sensitivity / 100);
-    const exactFP = (total - exactSick) * (falsePosRate / 100);
+    const exactFN = exactSick - exactTP;
+    const exactFP = exactHealthy * (falsePosRate / 100);
+    const exactTN = exactHealthy - exactFP;
     const exactPosterior = (exactTP / (exactTP + exactFP)) * 100;
 
-    // Solve counterfactual: What prevalence would make the user's predictedPercent true (holding test accuracy fixed)?
     const pUser = Math.min(99, Math.max(1, predictedPercent)) / 100;
     const sens = sensitivity / 100;
     const fpr = falsePosRate / 100;
     const impliedPrevalence =
       ((pUser * fpr) / (sens * (1 - pUser) + pUser * fpr)) * 100;
 
-    // Solve counterfactual: What false-positive rate would make user's predictedPercent true (holding 1% prevalence fixed)?
     const prev = prevalence / 100;
     const impliedFpr =
       ((prev * sens * (1 - pUser)) / (pUser * (1 - prev))) * 100;
@@ -53,15 +69,18 @@ export function BayesianDualSim({
       falseNeg,
       falsePos,
       trueNeg,
+      exactSick,
+      exactHealthy,
       exactTP,
+      exactFN,
       exactFP,
+      exactTN,
       exactPosterior,
       impliedPrevalence,
       impliedFpr,
     };
   }, [prevalence, sensitivity, falsePosRate, predictedPercent]);
 
-  // Build 1,000 dots (40 columns x 25 rows) ordered cleanly: True Pos, False Neg, False Pos, True Neg
   const dots = useMemo(() => {
     const arr: ("tp" | "fn" | "fp" | "tn")[] = [];
     for (let i = 0; i < stats.truePos; i++) arr.push("tp");
@@ -92,8 +111,8 @@ export function BayesianDualSim({
         >
           <Filter className="h-4 w-4" aria-hidden="true" />
           {filterPositiveOnly
-            ? "Showing Positive Tests Only (Click to show all 1,000)"
-            : "Isolate Positive Tests in 1,000-Person Cohort"}
+            ? `Showing Positive Tests Only (Click to show all 1,000 ${entityPlural})`
+            : `Isolate Positive Tests in 1,000-${entityPlural === "people" ? "Person" : "Item"} Cohort`}
         </button>
 
         <div className="font-mono-num text-xs text-[#43536B]">
@@ -131,11 +150,10 @@ export function BayesianDualSim({
           </div>
 
           <div className="space-y-4 p-4">
-            {/* Probability bar comparison */}
             <div className="space-y-2.5">
               <div>
                 <div className="mb-1 flex justify-between text-xs">
-                  <span className="text-[#FDA29B]">Your Predicted P(Sick | +)</span>
+                  <span className="text-[#FDA29B]">Your Predicted P(True | +)</span>
                   <span className="font-mono-num font-semibold text-white">
                     {predictedPercent}%
                   </span>
@@ -150,7 +168,7 @@ export function BayesianDualSim({
 
               <div>
                 <div className="mb-1 flex justify-between text-xs">
-                  <span className="text-[#7DD3FC]">Actual Bayesian P(Sick | +)</span>
+                  <span className="text-[#7DD3FC]">Actual Bayesian P(True | +)</span>
                   <span className="font-mono-num font-semibold text-white">
                     {stats.exactPosterior.toFixed(1)}%
                   </span>
@@ -164,14 +182,13 @@ export function BayesianDualSim({
               </div>
             </div>
 
-            {/* Implied absurd world metrics */}
             <div className="rounded-md border border-[#2A3B52] bg-[#131F2E] p-3.5 text-xs leading-relaxed text-[#CBD5E1]">
               <p className="font-medium text-white">
-                For a positive result to truly mean {predictedPercent}% chance of illness, one of two extreme realities would have to exist:
+                For a positive result to truly mean {predictedPercent}% chance, one of two extreme realities would have to exist:
               </p>
               <ul className="mt-2.5 space-y-2">
                 <li className="flex items-start justify-between gap-3 border-t border-[#23344A] pt-2">
-                  <span>Implied disease prevalence (instead of {prevalence.toFixed(1)}%)</span>
+                  <span>Implied base rate (instead of {prevalence.toFixed(1)}%)</span>
                   <span className="font-mono-num shrink-0 font-semibold text-[#FBBF24]">
                     {stats.impliedPrevalence.toFixed(1)}%
                   </span>
@@ -187,6 +204,38 @@ export function BayesianDualSim({
                 </li>
               </ul>
             </div>
+
+            {/* Gigerenzer Natural-Frequency Branching Tree */}
+            <div className="rounded-md border border-[#23344A] bg-[#0F1B29] p-3 text-xs">
+              <div className="mb-2 flex items-center gap-1.5 font-medium text-[#7DD3FC]">
+                <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Natural-Frequency Tree (Gigerenzer, 2003)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 font-mono-num text-[11px]">
+                <div className="rounded border border-[#472025] bg-[#1F1418] p-2">
+                  <div className="text-[#FDA29B]">
+                    {stats.exactSick.toFixed(0)} {conditionLabel}
+                  </div>
+                  <div className="mt-1 text-white">
+                    ├─ <strong className="text-[#F04438]">{stats.exactTP.toFixed(1)}</strong> True +
+                  </div>
+                  <div className="text-[#94A3B8]">
+                    └─ {stats.exactFN.toFixed(1)} Missed −
+                  </div>
+                </div>
+                <div className="rounded border border-[#47381B] bg-[#1F1C14] p-2">
+                  <div className="text-[#FCD34D]">
+                    {stats.exactHealthy.toFixed(0)} non-cases
+                  </div>
+                  <div className="mt-1 text-white">
+                    ├─ <strong className="text-[#F59E0B]">{stats.exactFP.toFixed(1)}</strong> False +
+                  </div>
+                  <div className="text-[#94A3B8]">
+                    └─ {stats.exactTN.toFixed(1)} True −
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div
@@ -199,13 +248,13 @@ export function BayesianDualSim({
             {isWellCalibrated ? (
               <>
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
-                <span>Your intuition correctly weighted the rare base rate against healthy false alarms.</span>
+                <span>Your intuition correctly weighted the rare base rate against false alarms.</span>
               </>
             ) : (
               <>
                 <AlertTriangle className="h-4 w-4 shrink-0 text-[#F97066]" aria-hidden="true" />
                 <span>
-                  Base-Rate Neglect: {stats.exactFP.toFixed(0)} healthy false alarms overwhelm{" "}
+                  Base-Rate Neglect: {stats.exactFP.toFixed(0)} false alarms overwhelm{" "}
                   {stats.exactTP.toFixed(1)} true cases!
                 </span>
               </>
@@ -213,29 +262,28 @@ export function BayesianDualSim({
           </div>
         </div>
 
-        {/* Right: Actual 1,000-Person Natural-Frequency Cohort */}
+        {/* Right: Actual 1,000-Item Natural-Frequency Cohort */}
         <div className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#23344A] bg-[#0D1520] text-white">
           <div className="flex items-center justify-between border-b border-[#23344A] bg-[#131F2E] px-3.5 py-2.5">
             <div>
               <h4 className="font-display text-sm font-semibold">
-                World B: Actual 1,000-Person Cohort
+                World B: Actual 1,000-{entityPlural === "people" ? "Person" : "Item"} Cohort
               </h4>
               <p className="text-xs text-[#94A3B8]">
-                Every dot = 1 real person screened
+                Every dot = 1 real case screened
               </p>
             </div>
             <span className="rounded-full bg-[#0B5FFF]/25 px-2.5 py-0.5 text-xs font-medium text-[#7DD3FC]">
-              Natural frequency view
+              Natural frequency grid
             </span>
           </div>
 
           <div className="p-4">
-            {/* 40 x 25 = 1,000 dots SVG */}
             <svg
               viewBox="0 0 400 212"
               className="w-full"
               role="img"
-              aria-label={`1000 person population grid showing ${stats.truePos} true positives, ${stats.falsePos} false positives, ${stats.falseNeg} false negatives, and ${stats.trueNeg} true negatives`}
+              aria-label={`1000 item population grid showing ${stats.truePos} true positives, ${stats.falsePos} false positives, ${stats.falseNeg} false negatives, and ${stats.trueNeg} true negatives`}
             >
               {dots.map((type, idx) => {
                 const col = idx % 40;
@@ -243,16 +291,16 @@ export function BayesianDualSim({
                 const cx = col * 10 + 5;
                 const cy = row * 8.4 + 5;
 
-                let fill = "#27374D"; // true negative (healthy, negative)
+                let fill = "#27374D";
                 let opacity = filterPositiveOnly ? 0.14 : 0.72;
                 let r = 2.7;
 
                 if (type === "tp") {
-                  fill = "#F04438"; // true sick + positive
+                  fill = "#F04438";
                   opacity = 1;
                   r = filterPositiveOnly ? 3.5 : 3.1;
                 } else if (type === "fp") {
-                  fill = "#F59E0B"; // healthy + false alarm
+                  fill = "#F59E0B";
                   opacity = 1;
                   r = filterPositiveOnly ? 3.2 : 2.9;
                 } else if (type === "fn") {
@@ -273,7 +321,6 @@ export function BayesianDualSim({
               })}
             </svg>
 
-            {/* Legend counts */}
             <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div className="rounded bg-[#131F2E] px-2.5 py-1.5">
                 <div className="flex items-center gap-1.5 text-[#FDA29B]">
@@ -310,11 +357,11 @@ export function BayesianDualSim({
               <strong className="font-mono-num text-white">
                 {(stats.exactTP + stats.exactFP).toFixed(1)}
               </strong>{" "}
-              positive alerts, only{" "}
+              {alertLabel}, only{" "}
               <strong className="font-mono-num text-[#FDA29B]">
                 {stats.exactTP.toFixed(1)}
               </strong>{" "}
-              actually have the condition.
+              are {conditionLabel}.
             </span>
           </div>
         </div>
@@ -330,14 +377,14 @@ export function BayesianDualSim({
             <button
               type="button"
               onClick={() => {
-                setPrevalence(1.0);
-                setSensitivity(95);
-                setFalsePosRate(10);
+                setPrevalence(customScenario?.prevalence ?? 1.0);
+                setSensitivity(customScenario?.sensitivity ?? 95);
+                setFalsePosRate(customScenario?.falsePosRate ?? 10);
                 onParameterInteract?.();
               }}
               className="rounded-md border border-[#D6DFE9] bg-white px-2.5 py-1 text-xs font-medium text-[#101A28] hover:bg-[#EDF1F7]"
             >
-              Reset to 1% / 95% / 10%
+              Reset defaults
             </button>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -346,7 +393,7 @@ export function BayesianDualSim({
                 htmlFor="bayes-prev"
                 className="flex justify-between text-xs font-medium text-[#43536B]"
               >
-                <span>Disease prevalence (base rate)</span>
+                <span>Prevalence (base rate)</span>
                 <span className="font-mono-num text-[#101A28]">
                   {prevalence.toFixed(1)}%
                 </span>
@@ -371,7 +418,7 @@ export function BayesianDualSim({
                 htmlFor="bayes-sens"
                 className="flex justify-between text-xs font-medium text-[#43536B]"
               >
-                <span>Test sensitivity P(+ | Sick)</span>
+                <span>Test sensitivity P(+ | True)</span>
                 <span className="font-mono-num text-[#101A28]">{sensitivity}%</span>
               </label>
               <input
@@ -394,7 +441,7 @@ export function BayesianDualSim({
                 htmlFor="bayes-fpr"
                 className="flex justify-between text-xs font-medium text-[#43536B]"
               >
-                <span>False-positive rate P(+ | Healthy)</span>
+                <span>False-positive rate P(+ | False)</span>
                 <span className="font-mono-num text-[#101A28]">{falsePosRate}%</span>
               </label>
               <input

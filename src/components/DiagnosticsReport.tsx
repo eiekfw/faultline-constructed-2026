@@ -1,7 +1,15 @@
 "use client";
 
 import React from "react";
-import { Download, RotateCcw, BookOpenCheck, Target, CheckCircle2, AlertTriangle } from "lucide-react";
+import {
+  Download,
+  RotateCcw,
+  BookOpenCheck,
+  Target,
+  CheckCircle2,
+  AlertTriangle,
+  Printer,
+} from "lucide-react";
 import { LABS } from "@/lib/curriculum";
 import { computeHakeMetrics, getQuadrantMeta } from "@/lib/diagnostics";
 import type { LabAttempt, LabId } from "@/lib/types";
@@ -53,10 +61,18 @@ export function DiagnosticsReport({
             Mental-Model Diagnostic Report &amp; Learning Evidence
           </h2>
           <p className="mt-1 text-sm text-[#43536B]">
-            Tracks misconception repair, metacognitive calibration (Illusion of Competence), and Hake&apos;s Normalized Conceptual Gain ⟨g⟩ across all four labs.
+            Tracks Pre → Post calibration migration, misconception repair, and Hake&apos;s Normalized Conceptual Gain ⟨g⟩ across all four labs.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D6DFE9] bg-white px-3.5 py-2 text-xs font-semibold text-[#101A28] hover:bg-[#F5F7FA]"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            Print summary
+          </button>
           <button
             type="button"
             onClick={handleExportJson}
@@ -129,82 +145,149 @@ export function DiagnosticsReport({
         </div>
       </div>
 
-      {/* 2x2 Metacognitive Calibration Matrix + Hake Benchmark Chart */}
+      {/* 2x2 Metacognitive Calibration Matrix WITH Pre -> Post Migration Arrows */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Calibration Quadrant Scatter */}
         <div className="rounded-xl border border-[#D6DFE9] bg-white p-5">
-          <h3 className="font-display text-base font-semibold text-[#101A28]">
-            Metacognitive Calibration Matrix (Confidence × Accuracy)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-base font-semibold text-[#101A28]">
+              Metacognitive Calibration Shift Matrix (Pre → Post)
+            </h3>
+            <span className="font-mono-num text-[11px] text-[#097C52]">
+              Dashed arrows = verified migration
+            </span>
+          </div>
           <p className="mt-1 text-xs text-[#5D6E85]">
-            Plots where each lab prediction landed before simulation. Top-left highlights high-confidence misconceptions.
+            Watch each lab migrate from <strong className="text-[#B42318]">Illusion of Competence</strong> (Pre-Test) into <strong className="text-[#067647]">Calibrated Mastery</strong> (Post-Transfer Check).
           </p>
 
           <svg
-            viewBox="0 0 420 230"
+            viewBox="0 0 420 236"
             className="mt-3 w-full"
             role="img"
-            aria-label="2 by 2 metacognitive calibration matrix plotting confidence against pre-test accuracy"
+            aria-label="2 by 2 metacognitive calibration matrix with directional arrows showing pre-test to post-test mental model migration"
           >
-            {/* Quadrant backgrounds */}
-            <rect x={44} y={14} width={174} height={90} fill="#FEF3F2" stroke="#FECDCA" />
-            <rect x={218} y={14} width={174} height={90} fill="#ECFDF3" stroke="#ABEFC6" />
-            <rect x={44} y={104} width={174} height={90} fill="#EFF6FF" stroke="#BFDBFE" />
-            <rect x={218} y={104} width={174} height={90} fill="#FFFAEB" stroke="#FEDF89" />
+            <defs>
+              <marker
+                id="shiftArrow"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#097C52" />
+              </marker>
+            </defs>
 
-            {/* Quadrant labels */}
+            {/* Quadrant backgrounds */}
+            <rect x={44} y={14} width={174} height={92} fill="#FEF3F2" stroke="#FECDCA" />
+            <rect x={218} y={14} width={174} height={92} fill="#ECFDF3" stroke="#ABEFC6" />
+            <rect x={44} y={106} width={174} height={92} fill="#EFF6FF" stroke="#BFDBFE" />
+            <rect x={218} y={106} width={174} height={92} fill="#FFFAEB" stroke="#FEDF89" />
+
             <text x={52} y={30} fill="#B42318" fontSize="10" fontWeight="600">
               Illusion of Competence
             </text>
             <text x={226} y={30} fill="#067647" fontSize="10" fontWeight="600">
               Calibrated Mastery
             </text>
-            <text x={52} y={185} fill="#1D4ED8" fontSize="10" fontWeight="600">
+            <text x={52} y={189} fill="#1D4ED8" fontSize="10" fontWeight="600">
               Honest Uncertainty
             </text>
-            <text x={226} y={185} fill="#B54708" fontSize="10" fontWeight="600">
+            <text x={226} y={189} fill="#B54708" fontSize="10" fontWeight="600">
               Fragile Understanding
             </text>
 
-            {/* Axes labels */}
-            <text x={131} y={214} textAnchor="middle" fill="#43536B" fontSize="10">
+            <text x={131} y={218} textAnchor="middle" fill="#43536B" fontSize="10">
               Flawed Mental Model
             </text>
-            <text x={305} y={214} textAnchor="middle" fill="#43536B" fontSize="10">
+            <text x={305} y={218} textAnchor="middle" fill="#43536B" fontSize="10">
               Accurate Mental Model
             </text>
             <text
               x={16}
-              y={104}
+              y={106}
               textAnchor="middle"
               fill="#43536B"
               fontSize="10"
-              transform="rotate(-90 16 104)"
+              transform="rotate(-90 16 106)"
             >
               Confidence (%)
             </text>
 
-            {/* Plot each lab attempt */}
+            {/* Plot Pre dots, Post dots, and Pre -> Post Shift Vectors */}
             {attemptList.map(({ lab, attempt }, idx) => {
               if (!attempt) return null;
-              const cx = attempt.preCorrect
-                ? 250 + idx * 32
-                : 76 + idx * 32;
-              const cy = 194 - (attempt.confidence / 100) * 172;
-              const fill = attempt.preCorrect ? "#097C52" : "#D92D20";
+              const preX = attempt.preCorrect ? 250 + idx * 32 : 76 + idx * 32;
+              const preY = 192 - (attempt.confidence / 100) * 162;
+
+              const hasPost = attempt.postCorrect !== null;
+              const postConf = attempt.postConfidence ?? 90;
+              const postX = attempt.postCorrect ? 250 + idx * 32 : 76 + idx * 32;
+              const postY = 192 - (postConf / 100) * 162;
+
+              const migrated = hasPost && !attempt.preCorrect && attempt.postCorrect === true;
+
               return (
                 <g key={lab.id}>
-                  <circle cx={cx} cy={cy} r={8} fill={fill} stroke="#FFFFFF" strokeWidth={2} />
+                  {migrated && (
+                    <line
+                      x1={preX + 10}
+                      y1={preY}
+                      x2={postX - 12}
+                      y2={postY}
+                      stroke="#097C52"
+                      strokeWidth={2}
+                      strokeDasharray="4 3"
+                      markerEnd="url(#shiftArrow)"
+                    />
+                  )}
+
+                  {/* Pre dot (faded slightly if migrated so the shift is crystal clear) */}
+                  <circle
+                    cx={preX}
+                    cy={preY}
+                    r={8}
+                    fill={attempt.preCorrect ? "#097C52" : "#D92D20"}
+                    opacity={migrated ? 0.55 : 1}
+                    stroke="#FFFFFF"
+                    strokeWidth={2}
+                  />
                   <text
-                    x={cx}
-                    y={cy + 3.5}
+                    x={preX}
+                    y={preY + 3.2}
                     textAnchor="middle"
                     fill="#FFFFFF"
-                    fontSize="9"
+                    fontSize="8.5"
                     fontWeight="700"
                   >
                     L{lab.order}
                   </text>
+
+                  {/* Post destination dot */}
+                  {migrated && (
+                    <g>
+                      <circle
+                        cx={postX}
+                        cy={postY}
+                        r={9.5}
+                        fill="#097C52"
+                        stroke="#FFFFFF"
+                        strokeWidth={2.2}
+                      />
+                      <text
+                        x={postX}
+                        y={postY + 3.2}
+                        textAnchor="middle"
+                        fill="#FFFFFF"
+                        fontSize="8.5"
+                        fontWeight="700"
+                      >
+                        L{lab.order}✓
+                      </text>
+                    </g>
+                  )}
                 </g>
               );
             })}
@@ -290,7 +373,7 @@ export function DiagnosticsReport({
             <tr>
               <th scope="col" className="px-5 py-3">Lab</th>
               <th scope="col" className="px-4 py-3">Diagnosed Mental Model</th>
-              <th scope="col" className="px-4 py-3">Calibration</th>
+              <th scope="col" className="px-4 py-3">Pre → Post Calibration</th>
               <th scope="col" className="px-4 py-3">Feynman Rubric</th>
               <th scope="col" className="px-4 py-3">Transfer Check</th>
               <th scope="col" className="px-4 py-3 text-right">Action</th>
@@ -324,7 +407,11 @@ export function DiagnosticsReport({
                   <td className="px-4 py-3.5 text-xs">
                     {attempt && q ? (
                       <span className={`font-medium ${q.colorClass}`}>
-                        {q.title} ({attempt.confidence}%)
+                        {q.title} ({attempt.confidence}%
+                        {attempt.postCorrect === true
+                          ? ` → Mastery ${attempt.postConfidence ?? 90}%`
+                          : ""}
+                        )
                       </span>
                     ) : (
                       <span className="text-[#94A3B8]">—</span>
@@ -368,7 +455,7 @@ export function DiagnosticsReport({
         </table>
       </div>
 
-      {/* Evaluation & Research Roadmap (Addresses 20% Evaluation & Planning Rubric) */}
+      {/* Research & Roadmap */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="rounded-xl border border-[#D6DFE9] bg-white p-5">
           <div className="flex items-center gap-2 font-display text-base font-semibold text-[#101A28]">
@@ -386,7 +473,7 @@ export function DiagnosticsReport({
               <strong className="text-[#101A28]">Hake (1998)</strong> — 6,542-student survey proving interactive engagement doubles normalized conceptual gain (⟨g⟩ = 0.48 vs. 0.23).
             </li>
             <li>
-              <strong className="text-[#101A28]">Gigerenzer (2003) &amp; Bezuidenhout (1998)</strong> — Natural-frequency grids cure Bayesian base-rate neglect; live rate-vs-integral scrubbing cures calculus peak conflation.
+              <strong className="text-[#101A28]">Gigerenzer (2003) &amp; Bezuidenhout (1998)</strong> — Natural-frequency trees &amp; grids cure Bayesian base-rate neglect; live rate-vs-integral scrubbing cures calculus peak conflation.
             </li>
           </ul>
         </div>
@@ -401,10 +488,10 @@ export function DiagnosticsReport({
               <strong className="text-[#101A28]">Phase 1 — Controlled A/B Pilot (N = 120 AP Physics &amp; Calc students):</strong> Compare FaultLine counterfactual labs against standard video + quiz controls using matched FCI/CCI pre-tests, post-tests, and 14-day delayed transfer checks.
             </li>
             <li>
-              <strong className="text-[#101A28]">Phase 2 — Open Authoring Schema:</strong> Enable STEM teachers to author custom JSON counterfactual rules and share classroom diagnostic links with anonymized class-wide misconception heatmaps.
+              <strong className="text-[#101A28]">Phase 2 — Multi-Domain Educator Authoring (Live Prototype in Educator Tab!):</strong> Expand our zero-backend URL-hash Bayesian builder to mechanics, calculus, and chemistry counterfactual schemas with live classroom sync.
             </li>
             <li>
-              <strong className="text-[#101A28]">Phase 3 — LMS Integration &amp; Accessibility Audit:</strong> LTI 1.3 export to Canvas/Google Classroom, full screen-reader sonification of simulation trajectories, and multilingual STEM modules.
+              <strong className="text-[#101A28]">Phase 3 — LMS Integration &amp; Accessibility:</strong> LTI 1.3 export to Canvas/Google Classroom, expanded Web Audio trajectory sonification, and multilingual STEM modules.
             </li>
           </ol>
         </div>
