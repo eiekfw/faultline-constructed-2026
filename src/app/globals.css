@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #edf1f7;
+  --bg-instrument: #0d1520;
+  --bg-instrument-panel: #131f2e;
+  --border-hairline: #d6dfe9;
+  --border-instrument: #23344a;
+  --ink-primary: #101a28;
+  --ink-secondary: #43536b;
+  --ink-muted: #5d6e85;
+  --accent-reality: #0b5fff;
+  --accent-fault: #d92d20;
+  --accent-calibration: #c77700;
+  --accent-verified: #097c52;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-display: var(--font-display), "Space Grotesk", system-ui, sans-serif;
+  --font-sans: var(--font-sans), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  background-image:
+    linear-gradient(to right, rgba(16, 26, 40, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 26, 40, 0.028) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision instrument range inputs using native controls + brand accent */
+input[type="range"] {
+  accent-color: var(--accent-reality);
+  cursor: pointer;
+}
+
+input[type="range"].range-fault {
+  accent-color: var(--accent-fault);
+}
+
+input[type="range"].range-calibration {
+  accent-color: var(--accent-calibration);
+}
+
+input[type="range"]:focus-visible,
+button:focus-visible,
+a:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-reality);
+  outline-offset: 2px;
+}
+
+/* Oscilloscope grid background exclusively inside simulation instruments */
+.instrument-grid {
+  background-color: var(--bg-instrument);
+  background-image:
+    linear-gradient(to right, rgba(148, 184, 232, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 184, 232, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

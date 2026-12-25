@@ -1,0 +1,127 @@
+1
+00:00:00,000 --> 00:00:04,701
+Students pass formula exams every day without ever replacing broken intuition.
+
+2
+00:00:04,701 --> 00:00:09,342
+Traditional lectures close barely twenty-three percent of the conceptual gap,
+
+3
+00:00:09,342 --> 00:00:13,019
+because marking an answer wrong never changes a mental model.
+
+4
+00:00:13,019 --> 00:00:17,540
+Meet FaultLine: an interactive studio that debugs intuition instead of just
+
+5
+00:00:17,540 --> 00:00:18,504
+grading answers.
+
+6
+00:00:18,754 --> 00:00:23,312
+In Lab One, Deep-Space Inertia, learners commit to a prediction and rate their
+
+7
+00:00:23,312 --> 00:00:24,305
+confidence first.
+
+8
+00:00:24,305 --> 00:00:28,454
+Seventy-four percent of physics students believe a probe curves back to
+
+9
+00:00:28,454 --> 00:00:31,785
+horizontal after its upward thruster shuts off in vacuum.
+
+10
+00:00:31,785 --> 00:00:34,882
+Let's lock that in at eighty-five percent confidence.
+
+11
+00:00:35,132 --> 00:00:39,495
+Instead of saying incorrect, FaultLine flags an Illusion of Competence and
+
+12
+00:00:39,495 --> 00:00:41,499
+simulates two worlds side-by-side.
+
+13
+00:00:41,499 --> 00:00:45,980
+World A obeys the student's flawed rule, triggering a conservation violation
+
+14
+00:00:45,980 --> 00:00:50,578
+as vertical velocity decays with zero net force, while Newtonian reality locks
+
+15
+00:00:50,578 --> 00:00:52,052
+into a straight diagonal.
+
+16
+00:00:52,302 --> 00:00:55,830
+Unlocking the sandbox reveals why intuition misfired.
+
+17
+00:00:55,830 --> 00:01:00,688
+Turning on Earth air drag bends reality into the exact decaying curve our
+
+18
+00:01:00,688 --> 00:01:05,214
+brains expect, proving we import everyday friction into empty space.
+
+19
+00:01:05,464 --> 00:01:08,873
+Across four STEM domains, FaultLine exposes hidden traps.
+
+20
+00:01:08,873 --> 00:01:13,298
+In the Rare-Disease Paradox, isolating positive tests in a thousand-person
+
+21
+00:01:13,298 --> 00:01:17,783
+cohort reveals ninety-nine false alarms swamping fewer than ten true cases,
+
+22
+00:01:17,783 --> 00:01:21,491
+turning a ninety-percent guess into eight-point-eight percent.
+
+23
+00:01:21,491 --> 00:01:26,036
+In Calculus, scrubbing time shows a tank impossibly shrinking while positive
+
+24
+00:01:26,036 --> 00:01:27,352
+inflow still pours in.
+
+25
+00:01:27,602 --> 00:01:31,864
+To verify real comprehension, learners explain the causal mechanism in plain
+
+26
+00:01:31,864 --> 00:01:36,070
+English against a transparent three-link Feynman rubric, then solve a novel
+
+27
+00:01:36,070 --> 00:01:38,930
+transfer check to prove their mental model shifted.
+
+28
+00:01:39,180 --> 00:01:43,186
+Every session updates a live Diagnostic Report, mapping confidence
+
+29
+00:01:43,186 --> 00:01:47,373
+calibration, tracking repaired mental models, and benchmarking Hake's
+
+30
+00:01:47,373 --> 00:01:49,983
+normalized gain against published research.
+
+31
+00:01:49,983 --> 00:01:53,078
+Zero login, sixty frames per second in any browser.
+
+32
+00:01:53,078 --> 00:01:57,084
+FaultLine: debug your mental model, don't just grade your answers.
